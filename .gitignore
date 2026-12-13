@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Encaja ---
+# Bases de datos locales y CV reales
+*.db
+backend/instance/
+backend/uploads/
+*.pdf
+!backend/tests/fixtures/*.pdf
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
