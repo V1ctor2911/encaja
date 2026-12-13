@@ -9,5 +9,9 @@ python-dotenv==1.2.4
 # Pruebas
 pytest==9.2.0
 
-# Integrante 2 (añadir al implementar): pdfplumber, requests, scikit-learn
+# Integrante 2 (CV, búsqueda y clasificación)
+pdfplumber==0.11.11
+requests==2.34.2
+scikit-learn==1.10.0
+
 # Integrante 3 (añadir al implementar): google-genai, WeasyPrint

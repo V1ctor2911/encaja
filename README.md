@@ -7,8 +7,8 @@ Aplicación web para ayudar a buscar empleo a partir de un CV en PDF. Proyecto d
 | Parte | Estado |
 | --- | --- |
 | 1 · Flask, datos y acceso | Factoría, configuración, CORS, JWT, modelos, migración inicial, registro/login y aislamiento entre usuarios. Navegación de React, cliente HTTP común y pantalla de acceso. |
-| 2 · CV, búsqueda y clasificación | Pendiente. Blueprints `cv` y `offers` registrados y vacíos. |
-| 3 · Ofertas, adaptación y descarga | Pendiente. Blueprints `apply` y `applications` registrados y vacíos. |
+| 2 · CV, búsqueda y clasificación | Extracción de PDF con `pdfplumber` y rutas `/api/cv` (subida, listado y detalle). Clientes Adzuna e InfoJobs, modo demostración con fallo simulable de portales, ranking TF-IDF con tokenización técnica y `POST /api/offers/search`. Pantalla `SubirCV` conectada. |
+| 3 · Ofertas, adaptación y descarga | Pendiente. Pantalla `Ofertas` (descarte con `POST /api/offers/<offer_id>/dismiss`), `DetalleOferta`, Gemini y WeasyPrint (`apply` y `applications`). |
 
 ## Arranque
 

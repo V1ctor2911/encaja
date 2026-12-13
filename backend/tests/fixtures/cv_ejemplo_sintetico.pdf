@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 596 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+14 TL
+(Lucia Fernandez - Desarrolladora Backend Junior \(Datos ficticios\)) Tj
+T* (Perfil:) Tj
+T* (Desarrolladora centrada en Python, Flask y bases de datos relacionales.) Tj
+T* (Habilidades:) Tj
+T* (Python, Flask, SQL, SQLite, PostgreSQL, API REST, Git, pytest, HTML, CSS) Tj
+T* (Experiencia:) Tj
+T* (- Desarrolladora Python en Proyectos Academicos Ficticios \(2024 - 2025\)) Tj
+T* (- Diseno de endpoints REST con Flask, SQLAlchemy y pruebas automatizadas en pytest) Tj
+T* (Formacion:) Tj
+T* (- Grado en Ingenieria Informatica - Universidad Ejemplo \(2020 - 2024\)) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+984
+%%EOF
