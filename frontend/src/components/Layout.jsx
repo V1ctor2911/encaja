@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
+import { BriefcaseBusiness, FileUser, LogOut } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { health } from '../api/offers'
 import { useAuth } from '../context/AuthContext'
 import { readSearch, saveSearch } from '../search'
+import Brand from './Brand'
 import ErrorMessage from './ErrorMessage'
 import Spinner from './Spinner'
+import './Layout.css'
 
 const PASOS = [
-  { to: '/subir-cv', label: '1. Subir CV' },
-  { to: '/ofertas', label: '2. Ofertas' },
+  { to: '/subir-cv', label: 'CV y búsqueda', icon: FileUser },
+  { to: '/ofertas', label: 'Ofertas', icon: BriefcaseBusiness },
 ]
 
 export default function Layout() {
@@ -43,23 +46,26 @@ export default function Layout() {
         Saltar al contenido
       </a>
       <header className="topbar">
-        <span className="brand">Encaja</span>
-        <nav aria-label="Pasos del proceso">
-          <ul className="steps">
-            {PASOS.map((paso) => (
-              <li key={paso.to}>
-                <NavLink to={paso.to} className={({ isActive }) => (isActive ? 'step step--active' : 'step')}>
-                  {paso.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="topbar__user">
-          <span>{user?.email}</span>
-          <button type="button" className="btn btn--ghost" onClick={() => logout()}>
-            Cerrar sesión
-          </button>
+        <div className="topbar__inner">
+          <Brand />
+          <nav aria-label="Pasos del proceso">
+            <ul className="steps">
+              {PASOS.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink to={to} className="step">
+                    <Icon size={19} />{label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="topbar__user">
+            <span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span>
+            <span className="topbar__email" title={user.email}>{user.email}</span>
+            <button type="button" className="icon-btn" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión">
+              <LogOut />
+            </button>
+          </div>
         </div>
       </header>
       <main id="contenido" className="page" tabIndex={-1}>

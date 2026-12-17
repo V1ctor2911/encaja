@@ -1,3 +1,5 @@
+import { FileCheck2, FileText, Files } from 'lucide-react'
+
 function Document({ title, text, changes, side }) {
   const highlighted = new Set()
   for (const change of changes) {
@@ -7,7 +9,7 @@ function Document({ title, text, changes, side }) {
   }
   return (
     <section className={`document document--${side}`}>
-      <h3>{title}</h3>
+      <h3>{side === 'draft' ? <FileCheck2 size={19} /> : <FileText size={19} />}{title}</h3>
       <ol>
         {text.split('\n').map((line, index) => (
           <li key={index}>{highlighted.has(index + 1) ? <mark>{line}</mark> : line}</li>
@@ -44,9 +46,9 @@ function Change({ change }) {
 export default function CvComparison({ cv, application }) {
   const changes = application?.changes ?? []
   return (
-    <section className="card">
+    <section className="card versions">
       <div className="card__header">
-        <h2>{application ? 'Compara las versiones' : 'Comprueba el original'}</h2>
+        <h2 className="section-title"><Files /> {application ? 'Compara las versiones' : 'Comprueba el original'}</h2>
         <span className="pill pill--muted">{cv.filename} · v{cv.version}</span>
       </div>
       <div className={application ? 'comparison' : ''}>

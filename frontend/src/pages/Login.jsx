@@ -1,14 +1,59 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ArrowRight, BriefcaseBusiness, ChevronRight, CircleHelp, Eye, EyeOff, FileUp, FilePenLine, LockKeyhole, Mail, MapPin, Send, X } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import Brand from '../components/Brand'
 import ErrorMessage from '../components/ErrorMessage'
+import MatchScore from '../components/MatchScore'
 import { useAuth } from '../context/AuthContext'
+import './Login.css'
 
 const PROCESO = [
-  ['Sube tu CV en PDF', 'Detectamos habilidades, experiencia y formación. Puedes revisar el texto extraído.'],
-  ['Compara ofertas', 'Ordenamos las ofertas por similitud textual con tu CV y mostramos los términos que no aparecen.'],
-  ['Revisa la adaptación', 'Proponemos una versión adaptada sin inventar datos y te explicamos cada cambio.'],
-  ['Completa la candidatura', 'Descargas el CV revisado y abres la oferta original en el portal.'],
+  [FileUp, 'Sube tu CV en PDF', 'Revisa las habilidades, la experiencia y la formación que hemos detectado.'],
+  [BriefcaseBusiness, 'Compara ofertas', 'Ordenamos las ofertas por similitud con tu CV y señalamos los términos que faltan en el texto.'],
+  [FilePenLine, 'Adapta tu CV', 'Compara el borrador con el original y revisa el motivo de cada cambio.'],
+  [Send, 'Completa tu candidatura', 'Descarga el CV revisado y abre la oferta original para inscribirte en el portal.'],
 ]
+
+function SampleOffer() {
+  return (
+    <>
+      <span className="sample-offer__icon"><BriefcaseBusiness size={26} /></span>
+      <span className="sample-offer__details">
+        <span className="sample-offer__label">Oferta de ejemplo</span>
+        <strong>Desarrollador Backend</strong>
+        <span><MapPin size={14} /> Madrid <span aria-hidden="true">·</span> Híbrido</span>
+      </span>
+      <MatchScore score={78} />
+    </>
+  )
+}
+
+function Guide({ dialogRef }) {
+  return (
+    <dialog className="card guide" ref={dialogRef} aria-labelledby="guia-titulo">
+      <header className="card__header">
+        <h2 id="guia-titulo">¿Cómo funciona Encaja?</h2>
+        <form method="dialog">
+          <button type="submit" className="icon-btn" aria-label="Cerrar"><X /></button>
+        </form>
+      </header>
+      <ol className="process">
+        {PROCESO.map(([Icon, titulo, texto]) => (
+          <li key={titulo}>
+            <Icon />
+            <div>
+              <strong>{titulo}</strong>
+              <p className="muted small">{texto}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="sample-offer"><SampleOffer /></div>
+      <p className="small">En este ejemplo ficticio, Python, Flask y SQL aparecen en el CV. Docker solo aparece en la oferta.</p>
+      <p className="small muted">El encaje mide la similitud entre los textos. No predice la probabilidad de contratación.</p>
+    </dialog>
+  )
+}
 
 export default function Login() {
   const { user, login, register, sessionMessage } = useAuth()
@@ -17,6 +62,8 @@ export default function Login() {
   const [modo, setModo] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [mostrarClave, setMostrarClave] = useState(false)
+  const guia = useRef(null)
   const [error, setError] = useState(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -41,58 +88,38 @@ export default function Login() {
 
   function cambiarModo(nuevo) {
     setModo(nuevo)
+    setMostrarClave(false)
     setError(null)
   }
 
   return (
-    <div className="access">
+    <main className="access">
       <section className="access__intro" aria-labelledby="intro-titulo">
-        <p className="brand brand--light">Encaja</p>
-        <h1 id="intro-titulo">Encuentra ofertas que encajan con tu CV</h1>
-        <ol className="process">
-          {PROCESO.map(([titulo, texto]) => (
-            <li key={titulo}>
-              <strong>{titulo}</strong>
-              <span>{texto}</span>
-            </li>
-          ))}
-        </ol>
-
-        <article className="sample-offer" aria-label="Oferta de ejemplo, datos ficticios">
-          <span className="badge">Ejemplo · datos ficticios</span>
-          <h2>Desarrollador/a backend Python</h2>
-          <p>Empresa Ficticia S.L. · Madrid · Híbrido</p>
-          <p className="sample-offer__score">
-            <strong>78 %</strong> de encaje
-          </p>
-          <p className="muted">Coinciden: Python, Flask, SQL · No detectados: Docker</p>
-          <p className="muted small">El encaje mide similitud textual, no la probabilidad de contratación.</p>
-        </article>
+        <Brand />
+        <div className="access__pitch">
+          <h1 id="intro-titulo">Encuentra el trabajo<br />que <span>encaja contigo.</span></h1>
+          <p>Sube tu CV, descubre ofertas afines a tu perfil y adapta tu candidatura a cada puesto.</p>
+        </div>
+        <div className="access__flight" aria-hidden="true" />
+        <button type="button" className="sample-offer" onClick={() => guia.current.showModal()} aria-haspopup="dialog">
+          <SampleOffer />
+          <ChevronRight className="sample-offer__arrow" size={20} />
+        </button>
       </section>
 
       <section className="access__form" aria-labelledby="form-titulo">
-        <div className="tabs" role="tablist" aria-label="Tipo de acceso">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!esRegistro}
-            className={!esRegistro ? 'tab tab--active' : 'tab'}
-            onClick={() => cambiarModo('login')}
-          >
+        <header>
+          <h2 id="form-titulo">{esRegistro ? 'Crea tu cuenta' : '¡Hola de nuevo!'}</h2>
+          <p className="muted">{esRegistro ? 'Empieza a buscar ofertas con tu CV.' : 'Inicia sesión para continuar con tu búsqueda.'}</p>
+        </header>
+        <div className="tabs" role="group" aria-label="Tipo de acceso">
+          <button type="button" aria-pressed={!esRegistro} onClick={() => cambiarModo('login')} disabled={enviando}>
             Iniciar sesión
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={esRegistro}
-            className={esRegistro ? 'tab tab--active' : 'tab'}
-            onClick={() => cambiarModo('register')}
-          >
+          <button type="button" aria-pressed={esRegistro} onClick={() => cambiarModo('register')} disabled={enviando}>
             Crear cuenta
           </button>
         </div>
-
-        <h2 id="form-titulo">{esRegistro ? 'Crea tu cuenta' : 'Bienvenido/a de nuevo'}</h2>
         {sessionMessage && (
           <p className="alert alert--info" role="status">
             {sessionMessage}
@@ -100,40 +127,59 @@ export default function Login() {
         )}
 
         <form onSubmit={handleSubmit} noValidate>
-          <label htmlFor="email">Correo electrónico</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <label htmlFor="password">Contraseña</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete={esRegistro ? 'new-password' : 'current-password'}
-            required
-            minLength={8}
-            aria-describedby={esRegistro ? 'password-ayuda' : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {esRegistro && (
-            <p id="password-ayuda" className="muted small">
-              Mínimo 8 caracteres.
-            </p>
-          )}
+          <div>
+            <label htmlFor="email">Correo electrónico</label>
+            <div className="input-icon">
+              <Mail />
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="tu@correo.com"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="password">Contraseña</label>
+            <div className="input-icon">
+              <LockKeyhole />
+              <input
+                id="password"
+                type={mostrarClave ? 'text' : 'password'}
+                autoComplete={esRegistro ? 'new-password' : 'current-password'}
+                placeholder={esRegistro ? 'Crea una contraseña' : 'Introduce tu contraseña'}
+                required
+                minLength={8}
+                aria-describedby={esRegistro ? 'password-ayuda' : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button" className="icon-btn"
+                onClick={() => setMostrarClave(!mostrarClave)}
+                aria-label={mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              >
+                {mostrarClave ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+            {esRegistro && <p id="password-ayuda" className="muted small">Mínimo 8 caracteres.</p>}
+          </div>
 
           <ErrorMessage error={error} />
 
           <button type="submit" className="btn btn--primary" disabled={enviando} aria-busy={enviando}>
             {enviando ? 'Un momento…' : esRegistro ? 'Crear cuenta' : 'Entrar'}
+            {!enviando && <ArrowRight />}
           </button>
         </form>
+        <button type="button" className="guide-link" onClick={() => guia.current.showModal()} aria-haspopup="dialog">
+          <CircleHelp size={17} /> ¿Cómo funciona Encaja?
+        </button>
       </section>
-    </div>
+      <Guide dialogRef={guia} />
+    </main>
   )
 }

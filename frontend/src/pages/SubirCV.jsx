@@ -1,9 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import {
+  ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, CircleCheck, CloudUpload,
+  FileText, MapPin, Monitor, Search, SlidersHorizontal, Upload,
+} from 'lucide-react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import * as cvApi from '../api/cv'
 import * as offersApi from '../api/offers'
 import ErrorMessage from '../components/ErrorMessage'
+import PageHeader from '../components/PageHeader'
 import Spinner from '../components/Spinner'
+import './SubirCV.css'
 
 const MODALIDADES = [
   { value: 'cualquiera', label: 'Cualquiera' },
@@ -69,6 +75,7 @@ export default function SubirCV() {
     try {
       const resp = await cvApi.upload(file)
       setCv(resp.cv)
+      setSearchError(null)
       setShowFullText(false)
       setSearch(null)
     } catch (err) {
@@ -152,24 +159,17 @@ export default function SubirCV() {
   const formacion = sections.formacion ?? []
 
   return (
-    <div className="stack">
-      <section className="card" aria-labelledby="subir-titulo">
-        <div className="card__header">
-          <div>
-            <h1 id="subir-titulo">1. Sube tu CV en PDF</h1>
-            <p className="muted">
-              Extraemos el texto seleccionable y detectamos habilidades, experiencia y formación para calcular el encaje.
-            </p>
-          </div>
-          {cv && (
-            <span className="pill" aria-label={`CV activo ${cv.filename}, versión ${cv.version}`}>
-              {cv.filename} · v{cv.version}
-            </span>
-          )}
-        </div>
+    <div className="search-page">
+      <PageHeader title="Prepara tu búsqueda">
+        Sube tu CV y elige qué tipo de empleo te interesa.
+        {demoEnabled && <span className="badge">Demostración · Datos ficticios</span>}
+      </PageHeader>
+      <section className="card upload-card" aria-labelledby="subir-titulo">
+        <h2 className="section-title" id="subir-titulo"><FileText /> Tu currículum</h2>
+        {!cv && <p className="muted">Detectaremos tus habilidades, experiencia y formación para comparar tu perfil con las ofertas.</p>}
 
         <div
-          className={`dropzone ${dragging ? 'dropzone--active' : ''}`}
+          className={`dropzone ${dragging ? 'dropzone--active' : ''} ${cv ? 'dropzone--ready' : ''}`}
           role="region"
           aria-labelledby={dropTitleId}
           onDragOver={(e) => {
@@ -179,18 +179,28 @@ export default function SubirCV() {
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
         >
-          <p id={dropTitleId} className="dropzone__title">
-            Arrastra aquí tu currículum en PDF o selecciónalo desde tu equipo
-          </p>
-          <p className="muted small">
-            Solo PDF con texto seleccionable (no escaneados como imagen).
-          </p>
+          {cv ? (
+            <div className="active-cv">
+              <CircleCheck size={23} />
+              <div>
+                <p id={dropTitleId} className="dropzone__title">{cv.filename}</p>
+                <p className="small muted">Versión {cv.version} · {cv.text.length.toLocaleString('es-ES')} caracteres</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="upload-illustration" aria-hidden="true"><CloudUpload /></div>
+              <p id={dropTitleId} className="dropzone__title">{dragging ? 'Suelta tu CV aquí' : 'Arrastra tu CV aquí'}</p>
+              <p className="muted small">Solo PDF con texto seleccionable</p>
+            </>
+          )}
           <input
             ref={fileInputRef}
             id="cv-file"
             type="file"
             accept=".pdf,application/pdf"
-            className="sr-only"
+            hidden
+            aria-label="Currículum en PDF"
             onChange={(e) => processFile(e.target.files?.[0])}
           />
           <button
@@ -199,7 +209,7 @@ export default function SubirCV() {
             disabled={uploading || searching}
             onClick={() => fileInputRef.current?.click()}
           >
-            {uploading ? 'Procesando PDF…' : cv ? 'Subir nueva versión (PDF)' : 'Seleccionar PDF'}
+            <Upload /> {uploading ? 'Procesando PDF…' : cv ? 'Cambiar PDF' : 'Seleccionar PDF'}
           </button>
         </div>
 
@@ -210,7 +220,7 @@ export default function SubirCV() {
           <div className="cv-summary">
             <div className="cv-sections">
               <div className="cv-section">
-                <h2>Habilidades detectadas</h2>
+                <h3>Habilidades detectadas</h3>
                 {habilidades.length > 0 ? (
                   <ul className="tag-list" aria-label="Habilidades detectadas">
                     {habilidades.map((skill) => (
@@ -224,8 +234,8 @@ export default function SubirCV() {
                 )}
               </div>
 
-              <div className="cv-section">
-                <h2>Experiencia detectada</h2>
+              <details className="cv-section">
+                <summary><BriefcaseBusiness /> Experiencia detectada <ChevronDown /></summary>
                 {experiencia.length > 0 ? (
                   <ul className="plain-list">
                     {experiencia.map((item, idx) => (
@@ -235,10 +245,10 @@ export default function SubirCV() {
                 ) : (
                   <p className="muted small">No se detectó una sección de experiencia con ese encabezado.</p>
                 )}
-              </div>
+              </details>
 
-              <div className="cv-section">
-                <h2>Formación detectada</h2>
+              <details className="cv-section">
+                <summary><BookOpen /> Formación detectada <ChevronDown /></summary>
                 {formacion.length > 0 ? (
                   <ul className="plain-list">
                     {formacion.map((item, idx) => (
@@ -248,7 +258,7 @@ export default function SubirCV() {
                 ) : (
                   <p className="muted small">No se detectó una sección de formación con ese encabezado.</p>
                 )}
-              </div>
+              </details>
             </div>
 
             <div className="cv-text-toggle">
@@ -259,9 +269,9 @@ export default function SubirCV() {
                 aria-controls={textPanelId}
                 onClick={() => setShowFullText((v) => !v)}
               >
-                {showFullText ? 'Ocultar texto extraído' : 'Comprobar texto extraído'}
+                <FileText /> {showFullText ? 'Ocultar texto extraído' : 'Comprobar texto extraído'}
+                <ChevronDown />
               </button>
-              <span className="muted small">{cv.text.length} caracteres extraídos</span>
             </div>
 
             {showFullText && (
@@ -273,57 +283,57 @@ export default function SubirCV() {
         )}
       </section>
 
-      <section className="card" aria-labelledby="filtros-titulo">
-        <div className="card__header">
-          <div>
-            <h2 id="filtros-titulo">2. Filtros de búsqueda</h2>
-            <p className="muted">
-              Enviamos solo los filtros necesarios a los portales seleccionados y ordenamos los resultados por similitud textual con tu CV.
-            </p>
-          </div>
-          {demoEnabled && <span className="badge">Modo demostración · datos ficticios</span>}
-        </div>
+      <section className="card filter-card" aria-labelledby="filtros-titulo">
+        <h2 className="section-title" id="filtros-titulo"><SlidersHorizontal /> Filtros de búsqueda</h2>
 
         <form onSubmit={handleSearchSubmit} noValidate>
           <div className="form-grid">
             <div>
               <label htmlFor="filtro-puesto">Puesto o palabras clave</label>
-              <input
-                id="filtro-puesto"
-                type="text"
-                required
-                placeholder="Ej. Desarrollador Python, Backend Flask"
-                value={puesto}
-                onChange={(e) => setPuesto(e.target.value)}
-              />
+              <div className="input-icon">
+                <BriefcaseBusiness />
+                <input
+                  id="filtro-puesto"
+                  type="text"
+                  required
+                  placeholder="Ej. Desarrollador Python"
+                  value={puesto}
+                  onChange={(e) => setPuesto(e.target.value)}
+                />
+              </div>
             </div>
 
             <div>
-              <label htmlFor="filtro-ubicacion">Ubicación (opcional)</label>
-              <input
-                id="filtro-ubicacion"
-                type="text"
-                placeholder="Ej. Madrid, Barcelona"
-                value={remoteOnly ? 'España' : ubicacion}
-                disabled={remoteOnly}
-                onChange={(e) => setUbicacion(e.target.value)}
-              />
+              <label htmlFor="filtro-ubicacion">Ubicación {!remoteOnly && <span className="muted small">(opcional)</span>}</label>
+              <div className="input-icon">
+                <MapPin />
+                <input
+                  id="filtro-ubicacion"
+                  type="text"
+                  placeholder="Ej. Madrid"
+                  value={remoteOnly ? 'España' : ubicacion}
+                  disabled={remoteOnly}
+                  onChange={(e) => setUbicacion(e.target.value)}
+                />
+              </div>
             </div>
 
             <div>
               <label htmlFor="filtro-modalidad">Modalidad</label>
-              <select
-                id="filtro-modalidad"
-                value={remoteOnly ? 'remoto' : modalidad}
-                disabled={remoteOnly}
-                onChange={(e) => setModalidad(e.target.value)}
-              >
-                {MODALIDADES.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              <div className="input-icon">
+                <Monitor />
+                <select
+                  id="filtro-modalidad"
+                  value={remoteOnly ? 'remoto' : modalidad}
+                  disabled={remoteOnly}
+                  onChange={(e) => setModalidad(e.target.value)}
+                >
+                  {MODALIDADES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </div>
             </div>
           </div>
 
@@ -343,18 +353,18 @@ export default function SubirCV() {
             </div>
             {sources.includes('himalayas') && (
               <p className="muted small">
-                Himalayas muestra empleos remotos abiertos a residentes en España. La ciudad solo se aplica a los demás portales.
+                Himalayas ofrece puestos remotos para residentes en España.
+                {available.length > 1 && ' La ciudad solo se aplica a los demás portales.'}
+                {available.length === 1 && ' Para otras modalidades, configura Adzuna o InfoJobs en el servidor.'}
               </p>
-            )}
-            {available.length === 1 && available[0] === 'himalayas' && (
-              <p className="muted small">Para buscar también puestos presenciales o híbridos, configura Adzuna o InfoJobs en el servidor.</p>
             )}
           </fieldset>
 
           {demoEnabled && (
-            <div className="demo-panel">
-              <fieldset className="fieldset fieldset--subtle">
-                <legend>Simulación de fallos (modo demostración)</legend>
+            <details className="demo-panel">
+              <summary>Simular fallos de portales {simulatedFailures.length > 0 && `(${simulatedFailures.length})`} <ChevronDown /></summary>
+              <fieldset className="fieldset">
+                <legend className="sr-only">Simulación de fallos</legend>
                 <div className="checkbox-row">
                   {PORTALES.filter((portal) => available.includes(portal.id)).map((portal) => (
                     <label key={portal.id} className="checkbox-label">
@@ -368,13 +378,13 @@ export default function SubirCV() {
                   ))}
                 </div>
               </fieldset>
-            </div>
+            </details>
           )}
 
           <ErrorMessage error={searchError} />
 
           <button type="submit" className="btn btn--primary" disabled={searching || uploading} aria-busy={searching}>
-            {searching ? 'Buscando y clasificando ofertas…' : 'Buscar ofertas'}
+            <Search /> {searching ? 'Buscando y clasificando ofertas…' : 'Buscar ofertas'}
           </button>
         </form>
       </section>
@@ -382,7 +392,7 @@ export default function SubirCV() {
       {searching && <Spinner label="Consultando portales y calculando puntuaciones TF-IDF…" />}
 
       {search && !searching && (
-        <Link to="/ofertas">Volver a los resultados de «{search.params.puesto}»</Link>
+        <Link className="back-results" to="/ofertas">Volver a los resultados de «{search.params.puesto}» <ArrowRight size={18} /></Link>
       )}
     </div>
   )
