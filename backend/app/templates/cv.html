@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Currículum</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    body {
+      margin: 0;
+      border-top: 3pt solid #2563eb;
+      padding-top: 12pt;
+      font: 11pt/1.5 "Segoe UI", "DejaVu Sans", sans-serif;
+      color: #1a2233;
+    }
+    p { margin: 0 0 3pt; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 5pt; }
+    .name { font-size: 17pt; font-weight: bold; line-height: 1.25; margin-bottom: 10pt; }
+    .name.long { font-size: 14pt; }
+    .section { margin-top: 12pt; font-size: 12pt; font-weight: bold; color: #1d4ed8; break-after: avoid; }
+    strong { color: #1d4ed8; }
+  </style>
+</head>
+<body>
+  {% for line in lines %}
+    {% set label, sep, body = line.partition(':') %}
+    {% if is_heading(line) %}
+      <p class="section">{{ line }}</p>
+    {% elif sep and (is_heading(label) or label in ['Habilidades destacadas', 'Otras habilidades']) %}
+      <p><strong>{{ label }}:</strong>{{ body }}</p>
+    {% elif loop.first and line|length < 100 %}
+      <p class="name{% if line|length > 52 %} long{% endif %}">{{ line }}</p>
+    {% else %}
+      <p>{{ line }}</p>
+    {% endif %}
+  {% endfor %}
+</body>
+</html>

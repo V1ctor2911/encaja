@@ -112,6 +112,7 @@ class NormalizedOffer:
     description: str = ""
     url: str = ""
     portal: str = ""
+    expires_at: int | None = None
 
     def __post_init__(self):
         if not self.portal:

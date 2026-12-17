@@ -5,12 +5,11 @@ pruebas pueden crear una con SQLite en memoria y el servidor de desarrollo otra
 con el archivo `instance/encaja.db`, sin variables globales compartidas.
 """
 
-import os
 from pathlib import Path
 
 from flask import Flask
 
-from .config import CONFIGS
+from .config import CONFIGS, DEFAULT_CONFIG
 from .errors import register_error_handlers, register_jwt_handlers
 from .extensions import cors, db, jwt, migrate
 
@@ -18,7 +17,7 @@ from .extensions import cors, db, jwt, migrate
 def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
     app = Flask(__name__)
 
-    config_name = config_name or os.getenv("ENCAJA_CONFIG", "development")
+    config_name = config_name or DEFAULT_CONFIG
     app.config.from_object(CONFIGS[config_name])
     if overrides:
         app.config.update(overrides)
@@ -44,7 +43,7 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
     from .apply.routes import applications_bp
     from .auth.routes import bp as auth_bp
     from .cv.routes import bp as cv_bp
-    from .offers.routes import bp as offers_bp
+    from .offers.routes import available_sources, bp as offers_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(cv_bp, url_prefix="/api/cv")
@@ -54,7 +53,12 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "demo_mode": app.config["DEMO_MODE"]}
+        return {
+            "status": "ok",
+            "demo_mode": app.config["DEMO_MODE"],
+            "sources": available_sources(app.config),
+            "gemini_configured": bool(app.config["GEMINI_API_KEY"]) and not app.config["DEMO_MODE"],
+        }
 
     # Importa los modelos para que Flask-Migrate los detecte.
     from . import models  # noqa: F401

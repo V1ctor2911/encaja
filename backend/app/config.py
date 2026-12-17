@@ -9,15 +9,17 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+# Lee el archivo en cada arranque sin copiar las claves al proceso padre del
+# recargador. Una variable vacía heredada no debe ocultar una clave nueva.
+_FILE_VALUES = dotenv_values(BASE_DIR / ".env")
 
 
 def _env(nombre: str, por_defecto: str = "") -> str:
     """Lee una variable de entorno. Vacía (p. ej. `DATABASE_URL=`) equivale a no definida."""
-    return os.getenv(nombre, "").strip() or por_defecto
+    return os.getenv(nombre, "").strip() or (_FILE_VALUES.get(nombre) or "").strip() or por_defecto
 
 
 def _bool(nombre: str, por_defecto: bool = False) -> bool:
@@ -25,6 +27,9 @@ def _bool(nombre: str, por_defecto: bool = False) -> bool:
     if not valor:
         return por_defecto
     return valor.lower() in {"1", "true", "si", "sí", "yes"}
+
+
+DEFAULT_CONFIG = _env("ENCAJA_CONFIG", "development")
 
 
 class Config:
@@ -53,7 +58,8 @@ class Config:
     INFOJOBS_CLIENT_ID = _env("INFOJOBS_CLIENT_ID", "")
     INFOJOBS_CLIENT_SECRET = _env("INFOJOBS_CLIENT_SECRET", "")
     GEMINI_API_KEY = _env("GEMINI_API_KEY", "")
-    GEMINI_MODEL = _env("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL = _env("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    GEMINI_TIMEOUT_SECONDS = float(_env("GEMINI_TIMEOUT_SECONDS", "45"))
     PROVIDER_TIMEOUT_SECONDS = float(_env("PROVIDER_TIMEOUT_SECONDS", "8"))
 
     # Modo demostración: respuestas preparadas en lugar de proveedores reales.

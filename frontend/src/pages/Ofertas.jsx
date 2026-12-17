@@ -1,9 +1,100 @@
-// Pantalla del integrante 3: resultados ordenados por encaje.
+import { useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { dismiss } from '../api/offers'
+import ErrorMessage from '../components/ErrorMessage'
+import OfferCard, { PORTALES } from '../components/OfferCard'
+
 export default function Ofertas() {
+  const { search, setSearch } = useOutletContext()
+  const [pending, setPending] = useState(null)
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState('')
+
+  if (!search) {
+    return (
+      <section className="card">
+        <h1>Ofertas</h1>
+        <p>Selecciona un CV e indica el puesto que te interesa para ver las ofertas por orden de encaje.</p>
+        <Link to="/subir-cv">Preparar una búsqueda</Link>
+      </section>
+    )
+  }
+  const { result, params } = search
+
+  async function handleDismiss(offer) {
+    setPending(offer.id)
+    setError(null)
+    setNotice('')
+    try {
+      await dismiss(offer.id)
+      setSearch((current) => {
+        if (current !== search) return current
+        const offers = result.offers.filter((item) => item.id !== offer.id)
+        return { params, result: { ...result, offers, total: offers.length } }
+      })
+      setNotice(`Has descartado «${offer.title}». Ya no aparecerá en tus búsquedas.`)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setPending(null)
+    }
+  }
+
   return (
     <section aria-labelledby="ofertas-titulo">
-      <h1 id="ofertas-titulo">Ofertas</h1>
-      <p className="muted">Pantalla pendiente (integrante 3).</p>
+      <div className="card__header">
+        <div>
+          <h1 id="ofertas-titulo">Ofertas para «{params.puesto}»</h1>
+          <p className="muted">
+            {result.total === 1 ? '1 oferta' : `${result.total} ofertas`} · Mayor encaje primero
+            {params.ubicacion && ` · ${params.ubicacion}`}
+          </p>
+        </div>
+        <Link className="btn btn--secondary" to="/subir-cv">Ajustar filtros</Link>
+      </div>
+      <p className="muted small">{result.ranking_note}</p>
+      {result.demo_mode && (
+        <p className="alert alert--info">Modo demostración con ofertas ficticias y adaptación local.</p>
+      )}
+      {result.warnings.map((warn) => (
+        <p key={warn.source} className="alert alert--warning" role="status">
+          <strong>{PORTALES[warn.source] ?? warn.source}</strong> · {warn.message}
+        </p>
+      ))}
+      {result.insufficient_data && (
+        <p className="alert alert--warning" role="status">
+          {result.insufficient_data_message || 'Sin datos suficientes'} para calcular el encaje.
+        </p>
+      )}
+      <ErrorMessage error={error} />
+      {notice && <p role="status" className="alert alert--info">{notice}</p>}
+      {result.offers.length === 0 ? (
+        <p className="empty-state" role="status">
+          No hay ofertas disponibles con estos filtros. Prueba con un puesto más general o amplía la ubicación.
+        </p>
+      ) : (
+        <ol className="offer-list">
+          {result.offers.map((offer) => (
+            <li key={offer.id}>
+              <OfferCard offer={offer}>
+                <div className="offer-actions">
+                  <button
+                    className="btn btn--ghost"
+                    disabled={pending !== null}
+                    onClick={() => handleDismiss(offer)}
+                    aria-label={`Descartar ${offer.title}`}
+                  >
+                    {pending === offer.id ? 'Descartando…' : 'Descartar'}
+                  </button>
+                  <Link className="btn btn--primary" to={`/ofertas/${offer.id}`} aria-label={`Ver oferta de ${offer.title}`}>
+                    Ver oferta
+                  </Link>
+                </div>
+              </OfferCard>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   )
 }

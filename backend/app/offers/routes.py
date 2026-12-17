@@ -2,22 +2,22 @@
 
 Recorrido de una petición:
   React `api.post('/offers/search', ...)` -> valida JWT, propiedad del CV y
-  filtros -> consulta Adzuna e InfoJobs por separado (o el modo demostración)
+  filtros -> consulta los portales por separado (o el modo de clase explícito)
   -> persiste ofertas evitando duplicados por `(source, external_id)` -> excluye
   descartes del usuario -> ordena con `services/ranking.py` -> responde JSON.
 
-Pendiente (integrante 3):
-- `POST /api/offers/<offer_id>/dismiss`: crear un `Dismissal` del usuario actual.
+Los descartes se aplican solo al usuario identificado por el JWT.
 """
 
 from flask import Blueprint, current_app, request
 from flask_jwt_extended import jwt_required
+from sqlalchemy.dialects.sqlite import insert
 
 from ..errors import ApiError
 from ..extensions import db
 from ..models import CV, Dismissal, Offer, ahora
-from ..security import current_user_id, get_owned_or_404
-from ..services import adzuna, demo_offers, infojobs
+from ..security import current_user_id, get_offer_or_404, get_owned_or_404
+from ..services import adzuna, demo_offers, himalayas, infojobs
 from ..services.offers_common import (
     MODALIDADES_VALIDAS,
     NormalizedOffer,
@@ -29,7 +29,34 @@ from ..services.ranking import RANKING_DISCLAIMER, rank_offers
 
 bp = Blueprint("offers", __name__)
 
-ALLOWED_SOURCES = ("adzuna", "infojobs")
+DEMO_SOURCES = ("adzuna", "infojobs")
+ALLOWED_SOURCES = (*DEMO_SOURCES, "himalayas")
+
+
+def available_sources(config):
+    """Configuración declarada. La búsqueda comprueba el acceso efectivo."""
+    if config["DEMO_MODE"]:
+        return list(DEMO_SOURCES)
+    sources = []
+    if config["ADZUNA_APP_ID"] and config["ADZUNA_APP_KEY"]:
+        sources.append("adzuna")
+    if config["INFOJOBS_CLIENT_ID"] and config["INFOJOBS_CLIENT_SECRET"]:
+        sources.append("infojobs")
+    return [*sources, "himalayas"]
+
+
+@bp.post("/<int:offer_id>/dismiss")
+@jwt_required()
+def dismiss_offer(offer_id: int):
+    get_offer_or_404(offer_id)
+    # La restricción única también protege frente a dos clics simultáneos.
+    db.session.execute(
+        insert(Dismissal)
+        .values(user_id=current_user_id(), offer_id=offer_id)
+        .on_conflict_do_nothing(index_elements=["user_id", "offer_id"])
+    )
+    db.session.commit()
+    return "", 204
 
 
 def _normalize_filter_modality(raw: object) -> str:
@@ -47,22 +74,23 @@ def _normalize_filter_modality(raw: object) -> str:
 
 def _parse_sources(raw: object) -> list[str]:
     if raw is None:
-        return list(ALLOWED_SOURCES)
+        sources = available_sources(current_app.config)
+        return [s for s in sources if s != "himalayas"] or ["himalayas"]
     if not isinstance(raw, list) or not raw:
         raise ApiError(
             400,
             "fuentes_requeridas",
-            "Selecciona al menos un portal de búsqueda (Adzuna o InfoJobs).",
+            "Selecciona al menos un portal de búsqueda.",
         )
 
     selected: list[str] = []
     for item in raw:
         source = clean_text(item).lower()
-        if source not in ALLOWED_SOURCES:
+        if source not in ALLOWED_SOURCES or (current_app.config["DEMO_MODE"] and source not in DEMO_SOURCES):
             raise ApiError(
                 400,
                 "fuente_invalida",
-                f"Portal no admitido: {source or '(vacío)'}. Usa Adzuna o InfoJobs.",
+                "Selecciona uno de los portales disponibles.",
             )
         if source not in selected:
             selected.append(source)
@@ -88,6 +116,13 @@ def _fetch_from_source(
         )
 
     timeout = current_app.config["PROVIDER_TIMEOUT_SECONDS"]
+    if source == "himalayas":
+        if modalidad and modalidad != "remoto":
+            raise ProviderError(
+                source, "modalidad_no_admitida",
+                "Himalayas solo publica empleo remoto. Selecciona «Remoto» o «Cualquiera».",
+            )
+        return himalayas.search_offers(puesto, timeout=timeout)
     if source == "adzuna":
         return adzuna.search_offers(
             puesto,
@@ -172,9 +207,12 @@ def search_offers():
     modalidad = _normalize_filter_modality(payload.get("modalidad"))
     sources = _parse_sources(payload.get("sources"))
 
-    demo_mode = bool(current_app.config.get("DEMO_MODE", False)) or bool(
-        payload.get("use_demo") is True
-    )
+    demo_mode = current_app.config["DEMO_MODE"]
+    if not demo_mode and (payload.get("use_demo") or payload.get("simulate_failure")):
+        raise ApiError(
+            400, "simulacion_desactivada",
+            "El servidor usa datos reales. Inicia una nueva búsqueda sin opciones de demostración.",
+        )
     simulated_failures: set[str] = set()
     if demo_mode and isinstance(payload.get("simulate_failure"), list):
         simulated_failures = {
@@ -234,7 +272,7 @@ def search_offers():
         if offer.id not in dismissed_ids
     ]
 
-    portal_by_offer_id = {offer.id: item.portal for offer, item in visible_pairs}
+    by_id = {offer.id: item for offer, item in visible_pairs}
     offers_to_rank = [offer for offer, _ in visible_pairs]
 
     ranking = rank_offers(cv.text, offers_to_rank)
@@ -243,7 +281,8 @@ def search_offers():
     for ranked in ranking.items:
         offer = ranked.offer
         data = offer.to_dict()
-        data["portal"] = portal_by_offer_id.get(offer.id, offer.source)
+        data["portal"] = by_id[offer.id].portal
+        data["expires_at"] = by_id[offer.id].expires_at
         data["is_demo"] = offer.source == "demo"
         data["score"] = ranked.score
         data["raw_score"] = ranked.raw_score

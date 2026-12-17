@@ -55,11 +55,37 @@ function New-ClaveAleatoria {
     -join ($bytes | ForEach-Object { $_.ToString('x2') })
 }
 
+function Install-EncajaPango {
+    # Reutiliza una instalación nativa si ya existe. Si falta, extrae solo
+    # las bibliotecas y la configuración de fuentes del paquete de WeasyPrint.
+    $destino = Join-Path $backend '.venv\pango'
+    if ($env:WEASYPRINT_DLL_DIRECTORIES -or
+        (Test-Path 'C:\msys64\ucrt64\bin\libpango-1.0-0.dll') -or
+        (Test-Path (Join-Path $destino 'libpango-1.0-0.dll'))) { return }
+
+    Write-Paso 'Backend: bibliotecas de WeasyPrint para Windows'
+    $archivo = Join-Path $backend '.venv\weasyprint-windows-onedir.zip'
+    $url = 'https://github.com/Kozea/WeasyPrint/releases/download/v70.0/weasyprint-windows-onedir.zip'
+    $sha256 = 'ab1151f210b4e6bb7aa7a79e91a67e8ddb760094c107bfda55241b6aaefe7d53'
+    Invoke-Comando 'curl.exe' @('-fsSL', '--max-time', '120', $url, '-o', $archivo) $backend
+    if ((Get-FileHash -LiteralPath $archivo -Algorithm SHA256).Hash -ne $sha256) {
+        Stop-ConError 'No se pudo verificar el paquete de WeasyPrint.'
+    }
+    New-Item -ItemType Directory -Force -Path $destino | Out-Null
+    Invoke-Comando 'tar.exe' @(
+        '-xf', $archivo, '-C', $destino, '--strip-components', '3',
+        'onedir/weasyprint/_internal/lib*.dll', 'onedir/weasyprint/_internal/zlib1.dll',
+        'onedir/weasyprint/_internal/etc/fonts'
+    ) $backend
+}
+
 # --- 1. Requisitos -----------------------------------------------------------
 Write-Paso 'Comprobando requisitos'
-$python = Get-Command python -ErrorAction SilentlyContinue
-if (-not $python) { Stop-ConError 'No se encuentra Python. Instálalo desde https://www.python.org (3.11 o superior).' }
-& python --version
+$python = Get-Command python.exe -ErrorAction SilentlyContinue
+if (-not $python -or $python.Source -like '*\WindowsApps\python.exe') {
+    $python = Get-Command py.exe -ErrorAction SilentlyContinue
+}
+if (-not $python -and -not (Test-Path $venvPy)) { Stop-ConError 'No se encuentra Python. Instálalo desde https://www.python.org.' }
 $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npm) { Stop-ConError 'No se encuentra npm. Instala Node.js desde https://nodejs.org (20 o superior).' }
 & node --version
@@ -67,11 +93,13 @@ if (-not $npm) { Stop-ConError 'No se encuentra npm. Instala Node.js desde https
 # --- 2. Backend --------------------------------------------------------------
 Write-Paso 'Backend: entorno virtual'
 if (-not (Test-Path $venvPy)) {
-    Invoke-Comando python @('-m', 'venv', '.venv') $backend
+    Invoke-Comando $python.Source @('-m', 'venv', '.venv') $backend
 }
+& $venvPy --version
 
 Write-Paso 'Backend: instalando dependencias'
 Invoke-Comando $venvPy @('-m', 'pip', 'install', '--disable-pip-version-check', '-q', '-r', 'requirements.txt') $backend
+Install-EncajaPango
 
 $envFile = Join-Path $backend '.env'
 if (-not (Test-Path $envFile)) {
@@ -118,7 +146,7 @@ if ($SoloInstalar) {
 }
 
 Write-Paso 'Arrancando Flask (http://localhost:5000) y Vite (http://localhost:5173)'
-$cmdBackend  = "`$Host.UI.RawUI.WindowTitle = 'Encaja - Flask'; Set-Location '$backend'; & '$venvPy' -m flask --app wsgi run --debug"
+$cmdBackend  = "`$Host.UI.RawUI.WindowTitle = 'Encaja - Flask'; Set-Location '$backend'; `$env:FLASK_SKIP_DOTENV = '1'; & '$venvPy' -m flask --app wsgi run --debug --extra-files .env"
 $cmdFrontend = "`$Host.UI.RawUI.WindowTitle = 'Encaja - React'; Set-Location '$frontend'; npm.cmd run dev"
 Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $cmdBackend
 Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $cmdFrontend

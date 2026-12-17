@@ -16,11 +16,20 @@ from flask_jwt_extended import get_jwt_identity
 
 from .errors import ApiError
 from .extensions import db
+from .models import Offer
 
 
 def current_user_id() -> int:
     # Flask-JWT-Extended exige que la identidad ("sub") sea una cadena.
     return int(get_jwt_identity())
+
+
+def get_offer_or_404(offer_id: int) -> Offer:
+    """Las ofertas del catálogo son comunes a todos los usuarios."""
+    offer = db.session.get(Offer, offer_id)
+    if offer is None:
+        raise ApiError(404, "recurso_no_encontrado", "La oferta solicitada no existe.")
+    return offer
 
 
 def get_owned_or_404(model, resource_id: int):

@@ -25,6 +25,9 @@ _HEADING_GROUPS = {
         "habilidades tecnicas",
         "competencias",
         "competencias tecnicas",
+        "habilidades y competencias",
+        "habilidades profesionales",
+        "lenguajes de programacion",
         "tecnologias",
         "conocimientos",
         "conocimientos tecnicos",
@@ -39,6 +42,9 @@ _HEADING_GROUPS = {
         "experiencia",
         "experiencia laboral",
         "experiencia profesional",
+        "experiencia relevante",
+        "experiencia laboral y practicas",
+        "practicas",
         "trayectoria",
         "trayectoria profesional",
         "historial laboral",
@@ -60,18 +66,35 @@ _HEADING_GROUPS = {
     "otra": {
         "perfil",
         "perfil profesional",
+        "perfil personal",
+        "perfil academico",
         "sobre mi",
+        "acerca de mi",
         "resumen",
+        "resumen profesional",
         "objetivo",
+        "objetivo profesional",
         "summary",
+        "profile",
+        "professional profile",
+        "professional summary",
+        "about me",
         "idiomas",
         "languages",
         "proyectos",
+        "proyectos personales",
+        "proyectos destacados",
+        "proyectos academicos",
+        "proyectos relevantes",
         "projects",
+        "personal projects",
         "certificaciones",
         "certifications",
         "contacto",
+        "datos de contacto",
+        "datos personales",
         "contact",
+        "contact information",
         "otros datos",
         "referencias",
     },
@@ -117,7 +140,7 @@ def _normalize_heading(line: str) -> str:
     return strip_accents(cleaned).lower()
 
 
-def _classify_heading(line: str) -> str | None:
+def classify_heading(line: str) -> str | None:
     if len(line.strip()) > 60:
         return None
     normalized = _normalize_heading(line)
@@ -129,7 +152,7 @@ def _classify_heading(line: str) -> str | None:
     return None
 
 
-def _detect_known_skills(text: str) -> list[str]:
+def detect_known_skills(text: str) -> list[str]:
     found: list[str] = []
     for skill, pattern in _SKILL_PATTERNS:
         if pattern.search(text):
@@ -153,7 +176,7 @@ def _extract_sections(text: str) -> dict[str, list[str]]:
         # Soporta encabezados seguidos de contenido en la misma línea (p. ej. "Habilidades: Python, SQL")
         if ":" in line:
             prefix, rest = line.split(":", 1)
-            heading_kind = _classify_heading(prefix)
+            heading_kind = classify_heading(prefix)
             if heading_kind is not None:
                 current_section = None if heading_kind == "otra" else heading_kind
                 inline_value = rest.strip()
@@ -161,7 +184,7 @@ def _extract_sections(text: str) -> dict[str, list[str]]:
                     buckets[current_section].append(_BULLET_PREFIX_RE.sub("", inline_value).strip())
                 continue
 
-        heading_kind = _classify_heading(line)
+        heading_kind = classify_heading(line)
         if heading_kind is not None:
             current_section = None if heading_kind == "otra" else heading_kind
             continue
@@ -188,7 +211,7 @@ def _extract_sections(text: str) -> dict[str, list[str]]:
         for part in _SKILL_SPLIT_RE.split(raw_skill_line):
             _add_skill(part)
 
-    for known in _detect_known_skills(text):
+    for known in detect_known_skills(text):
         _add_skill(known)
 
     return {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import * as authApi from '../api/auth'
 import { onUnauthorized, tokenStore } from '../api/client'
+import { saveSearch } from '../search'
 
 const AuthContext = createContext(null)
 
@@ -12,6 +13,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback((message = '') => {
     tokenStore.clear()
+    saveSearch(null, null)
     setUser(null)
     setSessionMessage(message)
   }, [])

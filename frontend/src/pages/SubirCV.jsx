@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import * as cvApi from '../api/cv'
 import * as offersApi from '../api/offers'
 import ErrorMessage from '../components/ErrorMessage'
 import Spinner from '../components/Spinner'
-
-export const SEARCH_STORAGE_KEY = 'encaja.ultimaBusqueda'
 
 const MODALIDADES = [
   { value: 'cualquiera', label: 'Cualquiera' },
@@ -17,48 +15,16 @@ const MODALIDADES = [
 const PORTALES = [
   { id: 'adzuna', label: 'Adzuna' },
   { id: 'infojobs', label: 'InfoJobs' },
+  { id: 'himalayas', label: 'Himalayas' },
 ]
-
-const ETIQUETA_MODALIDAD = {
-  remoto: 'Remoto',
-  hibrido: 'Híbrido',
-  presencial: 'Presencial',
-  desconocida: 'Modalidad desconocida',
-}
-
-const ETIQUETA_PORTAL = {
-  adzuna: 'Adzuna',
-  infojobs: 'InfoJobs',
-  demo: 'Demostración',
-}
-
-function leerBusquedaGuardada() {
-  try {
-    const raw = globalThis.sessionStorage?.getItem(SEARCH_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function guardarBusqueda(data) {
-  try {
-    globalThis.sessionStorage?.setItem(SEARCH_STORAGE_KEY, JSON.stringify(data))
-  } catch {
-    /* almacenamiento no disponible */
-  }
-}
-
-function limpiarBusqueda() {
-  try {
-    globalThis.sessionStorage?.removeItem(SEARCH_STORAGE_KEY)
-  } catch {
-    /* almacenamiento no disponible */
-  }
-}
 
 export default function SubirCV() {
   const navigate = useNavigate()
+  const { search, setSearch, config } = useOutletContext()
+  const { sources: available, demo_mode: demoEnabled } = config
+  const filters = search?.params
+  const previous = filters?.sources?.filter((id) => available.includes(id))
+  const selected = previous?.length ? previous : available
   const fileInputRef = useRef(null)
   const dropTitleId = useId()
   const textPanelId = useId()
@@ -70,36 +36,20 @@ export default function SubirCV() {
   const [dragging, setDragging] = useState(false)
   const [showFullText, setShowFullText] = useState(false)
 
-  const [puesto, setPuesto] = useState('')
-  const [ubicacion, setUbicacion] = useState('')
-  const [modalidad, setModalidad] = useState('cualquiera')
-  const [sources, setSources] = useState(['adzuna', 'infojobs'])
-
-  const [serverDemoMode, setServerDemoMode] = useState(false)
-  const [useDemo, setUseDemo] = useState(false)
-  const [simulatedFailures, setSimulatedFailures] = useState([])
+  const [puesto, setPuesto] = useState(filters?.puesto ?? '')
+  const [ubicacion, setUbicacion] = useState(filters?.ubicacion ?? '')
+  const [modalidad, setModalidad] = useState(filters?.modalidad ?? 'cualquiera')
+  const [sources, setSources] = useState(selected)
+  const [simulatedFailures, setSimulatedFailures] = useState(filters?.simulate_failure ?? [])
 
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState(null)
-  const [searchResult, setSearchResult] = useState(null)
 
   useEffect(() => {
     let active = true
-    Promise.all([cvApi.list().catch(() => ({ cvs: [] })), offersApi.health().catch(() => ({ demo_mode: false }))])
-      .then(([cvData, healthData]) => {
-        if (!active) return
-        const latest = cvData?.cvs?.[0] ?? null
-        if (latest) {
-          setCv(latest)
-          const cached = leerBusquedaGuardada()
-          if (cached?.cv?.id === latest.id && cached?.searchResult) {
-            setSearchResult(cached.searchResult)
-          }
-        }
-        const demo = Boolean(healthData?.demo_mode)
-        setServerDemoMode(demo)
-        if (demo) setUseDemo(true)
-      })
+    cvApi.list()
+      .then((cvData) => { if (active) setCv(cvData.cvs[0] ?? null) })
+      .catch((err) => { if (active) setUploadError(err) })
       .finally(() => {
         if (active) setLoadingInitial(false)
       })
@@ -109,7 +59,7 @@ export default function SubirCV() {
   }, [])
 
   async function processFile(file) {
-    if (!file) return
+    if (!file || uploading || searching) return
     setUploadError(null)
     if (!file.name.toLowerCase().endsWith('.pdf')) {
       setUploadError('Solo se admiten archivos PDF (.pdf).')
@@ -120,8 +70,7 @@ export default function SubirCV() {
       const resp = await cvApi.upload(file)
       setCv(resp.cv)
       setShowFullText(false)
-      setSearchResult(null)
-      limpiarBusqueda()
+      setSearch(null)
     } catch (err) {
       setUploadError(err)
     } finally {
@@ -138,9 +87,10 @@ export default function SubirCV() {
   }
 
   function toggleSource(sourceId) {
-    setSources((prev) =>
-      prev.includes(sourceId) ? prev.filter((item) => item !== sourceId) : [...prev, sourceId],
-    )
+    const next = sources.includes(sourceId)
+      ? sources.filter((item) => item !== sourceId)
+      : [...sources, sourceId]
+    setSources(next)
   }
 
   function toggleSimulatedFailure(sourceId) {
@@ -149,7 +99,9 @@ export default function SubirCV() {
     )
   }
 
-  async function executeSearch({ forceDemo = false } = {}) {
+  const remoteOnly = sources.length === 1 && sources[0] === 'himalayas'
+
+  async function executeSearch() {
     setSearchError(null)
     if (!cv) {
       setSearchError('Primero sube tu CV en PDF para poder calcular el encaje.')
@@ -164,28 +116,20 @@ export default function SubirCV() {
       return
     }
 
-    const demoActive = serverDemoMode || useDemo || forceDemo
-    if (forceDemo) setUseDemo(true)
-
     const payload = {
       cv_id: cv.id,
       puesto: puesto.trim(),
-      ubicacion: ubicacion.trim(),
-      modalidad,
+      ubicacion: remoteOnly ? '' : ubicacion.trim(),
+      modalidad: remoteOnly ? 'remoto' : modalidad,
       sources,
-      ...(demoActive ? { use_demo: true } : {}),
-      ...(demoActive && simulatedFailures.length > 0 ? { simulate_failure: simulatedFailures } : {}),
+      ...(demoEnabled && simulatedFailures.length > 0 ? { simulate_failure: simulatedFailures } : {}),
     }
 
     setSearching(true)
     try {
       const result = await offersApi.search(payload)
-      setSearchResult(result)
-      guardarBusqueda({
-        cv,
-        searchParams: { puesto: payload.puesto, ubicacion: payload.ubicacion, modalidad, sources },
-        searchResult: result,
-      })
+      setSearch({ params: payload, result })
+      navigate('/ofertas')
     } catch (err) {
       setSearchError(err)
     } finally {
@@ -206,7 +150,6 @@ export default function SubirCV() {
   const habilidades = sections.habilidades ?? []
   const experiencia = sections.experiencia ?? []
   const formacion = sections.formacion ?? []
-  const demoEnabled = serverDemoMode || useDemo
 
   return (
     <div className="stack">
@@ -253,7 +196,7 @@ export default function SubirCV() {
           <button
             type="button"
             className="btn btn--secondary"
-            disabled={uploading}
+            disabled={uploading || searching}
             onClick={() => fileInputRef.current?.click()}
           >
             {uploading ? 'Procesando PDF…' : cv ? 'Subir nueva versión (PDF)' : 'Seleccionar PDF'}
@@ -361,7 +304,8 @@ export default function SubirCV() {
                 id="filtro-ubicacion"
                 type="text"
                 placeholder="Ej. Madrid, Barcelona"
-                value={ubicacion}
+                value={remoteOnly ? 'España' : ubicacion}
+                disabled={remoteOnly}
                 onChange={(e) => setUbicacion(e.target.value)}
               />
             </div>
@@ -370,7 +314,8 @@ export default function SubirCV() {
               <label htmlFor="filtro-modalidad">Modalidad</label>
               <select
                 id="filtro-modalidad"
-                value={modalidad}
+                value={remoteOnly ? 'remoto' : modalidad}
+                disabled={remoteOnly}
                 onChange={(e) => setModalidad(e.target.value)}
               >
                 {MODALIDADES.map((opt) => (
@@ -385,7 +330,7 @@ export default function SubirCV() {
           <fieldset className="fieldset">
             <legend>Portales de búsqueda</legend>
             <div className="checkbox-row">
-              {PORTALES.map((portal) => (
+              {PORTALES.filter((portal) => available.includes(portal.id)).map((portal) => (
                 <label key={portal.id} className="checkbox-label">
                   <input
                     type="checkbox"
@@ -396,28 +341,22 @@ export default function SubirCV() {
                 </label>
               ))}
             </div>
+            {sources.includes('himalayas') && (
+              <p className="muted small">
+                Himalayas muestra empleos remotos abiertos a residentes en España. La ciudad solo se aplica a los demás portales.
+              </p>
+            )}
+            {available.length === 1 && available[0] === 'himalayas' && (
+              <p className="muted small">Para buscar también puestos presenciales o híbridos, configura Adzuna o InfoJobs en el servidor.</p>
+            )}
           </fieldset>
 
-          <div className="demo-panel">
-            {!serverDemoMode && (
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={useDemo}
-                  onChange={(e) => {
-                    setUseDemo(e.target.checked)
-                    if (!e.target.checked) setSimulatedFailures([])
-                  }}
-                />
-                <span>Usar modo demostración sin claves reales (ofertas ficticias)</span>
-              </label>
-            )}
-
-            {demoEnabled && (
+          {demoEnabled && (
+            <div className="demo-panel">
               <fieldset className="fieldset fieldset--subtle">
                 <legend>Simulación de fallos (modo demostración)</legend>
                 <div className="checkbox-row">
-                  {PORTALES.map((portal) => (
+                  {PORTALES.filter((portal) => available.includes(portal.id)).map((portal) => (
                     <label key={portal.id} className="checkbox-label">
                       <input
                         type="checkbox"
@@ -429,25 +368,12 @@ export default function SubirCV() {
                   ))}
                 </div>
               </fieldset>
-            )}
-          </div>
-
-          <ErrorMessage error={searchError} />
-
-          {searchError?.code === 'proveedores_no_disponibles' && !demoEnabled && (
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn btn--secondary"
-                disabled={searching}
-                onClick={() => executeSearch({ forceDemo: true })}
-              >
-                Cargar ofertas ficticias (modo demostración)
-              </button>
             </div>
           )}
 
-          <button type="submit" className="btn btn--primary" disabled={searching} aria-busy={searching}>
+          <ErrorMessage error={searchError} />
+
+          <button type="submit" className="btn btn--primary" disabled={searching || uploading} aria-busy={searching}>
             {searching ? 'Buscando y clasificando ofertas…' : 'Buscar ofertas'}
           </button>
         </form>
@@ -455,111 +381,8 @@ export default function SubirCV() {
 
       {searching && <Spinner label="Consultando portales y calculando puntuaciones TF-IDF…" />}
 
-      {searchResult && !searching && (
-        <section className="card" aria-labelledby="resultados-titulo">
-          <div className="card__header">
-            <div>
-              <h2 id="resultados-titulo">Resultados ordenados por encaje ({searchResult.total})</h2>
-              <p className="muted small">{searchResult.ranking_note}</p>
-            </div>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => navigate('/ofertas', { state: { searchResult, cv } })}
-            >
-              Ir a pantalla de Ofertas
-            </button>
-          </div>
-
-          {searchResult.demo_mode && (
-            <p className="alert alert--info" role="status">
-              Mostrando ofertas ficticias del modo demostración.
-            </p>
-          )}
-
-          {searchResult.warnings?.map((warn) => (
-            <p key={`${warn.source}-${warn.code}`} className="alert alert--warning" role="status">
-              <strong>Aviso ({ETIQUETA_PORTAL[warn.source] ?? warn.source}):</strong> {warn.message}
-            </p>
-          ))}
-
-          {searchResult.insufficient_data && (
-            <p className="alert alert--warning" role="status">
-              <strong>{searchResult.insufficient_data_message || 'Sin datos suficientes'}:</strong> El texto disponible no tiene vocabulario suficiente para calcular similitud TF-IDF.
-            </p>
-          )}
-
-          {searchResult.offers.length === 0 ? (
-            <p className="empty-state" role="status">
-              No se encontraron ofertas con esos filtros. Prueba con un puesto más general o amplía la ubicación y modalidad.
-            </p>
-          ) : (
-            <ol className="offer-list">
-              {searchResult.offers.map((offer) => (
-                <li key={offer.id} className="offer-card">
-                  <div className="offer-card__top">
-                    <div>
-                      <div className="offer-card__badges">
-                        <span className="pill">{ETIQUETA_PORTAL[offer.portal] ?? offer.source}</span>
-                        {offer.is_demo && <span className="badge">Datos ficticios</span>}
-                        <span className="pill pill--muted">
-                          {ETIQUETA_MODALIDAD[offer.modality] ?? offer.modality}
-                        </span>
-                      </div>
-                      <h3>{offer.title}</h3>
-                      <p className="muted">
-                        {[offer.company, offer.location].filter(Boolean).join(' · ') || 'Empresa y ubicación no especificadas'}
-                      </p>
-                    </div>
-                    <div className="offer-card__score">
-                      {offer.score !== null ? (
-                        <>
-                          <strong>{offer.score} %</strong>
-                          <span>similitud textual</span>
-                        </>
-                      ) : (
-                        <strong>Sin datos suficientes</strong>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="offer-card__desc">{offer.description}</p>
-
-                  <div className="offer-card__terms">
-                    <div>
-                      <span className="small muted">Coincidencias: </span>
-                      {offer.matched_terms.length > 0 ? (
-                        <span className="inline-tags">
-                          {offer.matched_terms.map((term) => (
-                            <span key={term} className="tag tag--match">
-                              {term}
-                            </span>
-                          ))}
-                        </span>
-                      ) : (
-                        <span className="small muted">Ninguna detectada</span>
-                      )}
-                    </div>
-                    <div>
-                      <span className="small muted">Términos no detectados en tu CV: </span>
-                      {offer.missing_terms.length > 0 ? (
-                        <span className="inline-tags">
-                          {offer.missing_terms.map((term) => (
-                            <span key={term} className="tag tag--missing">
-                              {term}
-                            </span>
-                          ))}
-                        </span>
-                      ) : (
-                        <span className="small muted">Ninguno destacado</span>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+      {search && !searching && (
+        <Link to="/ofertas">Volver a los resultados de «{search.params.puesto}»</Link>
       )}
     </div>
   )

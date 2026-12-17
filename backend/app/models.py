@@ -76,7 +76,7 @@ class Offer(db.Model):
     MODALIDAD_DESCONOCIDA = "desconocida"
 
     id = db.Column(db.Integer, primary_key=True)
-    source = db.Column(db.String(30), nullable=False)  # adzuna | infojobs | demo
+    source = db.Column(db.String(30), nullable=False)  # adzuna | infojobs | himalayas | demo
     external_id = db.Column(db.String(120), nullable=False)
     title = db.Column(db.String(255), nullable=False)
     company = db.Column(db.String(255), nullable=False, default="")
@@ -127,6 +127,8 @@ class Application(db.Model):
     draft_text = db.Column(db.Text, nullable=False, default="")
     changes = db.Column(db.JSON, nullable=False, default=list)
     draft_version = db.Column(db.Integer, nullable=False, default=1)
+    # Una aprobación concurrente no puede sobrescribir un borrador más reciente.
+    __mapper_args__ = {"version_id_col": draft_version, "version_id_generator": False}
 
     # Contenido aprobado por el usuario: es lo único que se exporta a PDF.
     approved_text = db.Column(db.Text, nullable=True)
@@ -163,6 +165,8 @@ class Application(db.Model):
         return (
             self.status == self.ESTADO_APROBADA
             and self.approved_version == self.draft_version
+            and bool(self.approved_text)
+            and self.approved_text == self.draft_text
         )
 
     def to_dict(self):
