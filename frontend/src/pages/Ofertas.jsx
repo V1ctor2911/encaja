@@ -5,6 +5,7 @@ import { dismiss } from '../api/offers'
 import ErrorMessage from '../components/ErrorMessage'
 import OfferCard, { PORTALES } from '../components/OfferCard'
 import PageHeader from '../components/PageHeader'
+import { DemandSummary } from '../components/Suggestions'
 
 export default function Ofertas() {
   const { search, setSearch } = useOutletContext()
@@ -76,6 +77,7 @@ export default function Ofertas() {
       )}
       <ErrorMessage error={error} />
       {notice && <p role="status" className="alert alert--info">{notice}</p>}
+      {result.offers.length > 0 && <DemandSummary demand={result.missing_summary} />}
       {result.offers.length === 0 ? (
         <div className="card empty-state" role="status">
           <SearchX />

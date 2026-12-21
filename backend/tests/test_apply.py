@@ -247,3 +247,32 @@ def test_sin_clave_no_guarda_un_borrador_simulado(app, client, case):
     assert response.status_code == 503
     assert response.get_json()["error"]["code"] == "gemini_no_disponible"
     assert Application.query.count() == 0
+
+
+def test_preparar_devuelve_sugerencias_sin_tocar_el_borrador(client, case):
+    headers, cv, offer_id = case
+    data = client.post(f"/api/apply/{offer_id}", headers=headers, json={"cv_id": cv["id"]}).get_json()
+
+    assert isinstance(data["suggestions"], list) and data["suggestions"]
+    for item in data["suggestions"]:
+        assert item["tipo"] in {"falta", "solo_habilidades", "perfil"}
+        assert item["terminos"] and item["mensaje"]
+        # Lo que falta solo se sugiere: no se añade al CV adaptado.
+        if item["tipo"] == "falta":
+            for term in item["terminos"]:
+                assert term not in data["application"]["draft_text"]
+
+
+def test_adaptacion_local_conserva_el_orden_de_las_secciones(client, case):
+    headers, cv, offer_id = case
+    record = client.post(
+        f"/api/apply/{offer_id}", headers=headers, json={"cv_id": cv["id"]}
+    ).get_json()["application"]
+
+    def headings(text):
+        # «Habilidades» puede pasar a «Habilidades destacadas»: cuenta como la misma sección.
+        names = ("Formación", "Habilidades", "Experiencia", "Contacto")
+        return [name for line in text.splitlines() for name in names if line.startswith(name)]
+
+    assert headings(record["draft_text"]) == headings(cv["text"])
+    assert not any("adelanta" in change["description"] for change in record["changes"])

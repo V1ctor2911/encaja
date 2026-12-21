@@ -55,6 +55,13 @@ def test_busqueda_demo_ordena_python_flask_arriba_y_evita_duplicados(client):
     assert idx_python_flask < idx_java
     assert data["offers"][idx_python_flask]["score"] > data["offers"][idx_java]["score"]
 
+    # Resumen de lo que falta en el CV, contado sobre todas las ofertas encontradas.
+    summary = data["missing_summary"]
+    assert summary["total_ofertas"] == data["total"]
+    counts = [item["ofertas"] for item in summary["competencias"]]
+    assert counts and counts == sorted(counts, reverse=True)
+    assert all(0 < n <= data["total"] for n in counts)
+
     # Repetir la búsqueda no duplica registros en la tabla offers.
     total_offers_before = Offer.query.count()
     resp2 = client.post(

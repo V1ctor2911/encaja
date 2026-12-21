@@ -18,6 +18,7 @@ Es un proyecto docente hecho por tres estudiantes para aprender **Flask**: una A
    - [Búsqueda de ofertas](#búsqueda-de-ofertas)
    - [Cálculo del encaje con TF-IDF](#cálculo-del-encaje-con-tf-idf)
    - [Adaptación del CV](#adaptación-del-cv)
+   - [Sugerencias para mejorar el CV](#sugerencias-para-mejorar-el-cv)
    - [Revisión y descarga](#revisión-y-descarga)
 5. [Referencia de la API](#referencia-de-la-api)
 6. [Configuración](#configuración)
@@ -32,8 +33,8 @@ Es un proyecto docente hecho por tres estudiantes para aprender **Flask**: una A
 | --- | --- |
 | **Acceso** | Registro e inicio de sesión con correo y contraseña. |
 | **Subir CV** | Arrastras un PDF. Encaja extrae el texto y muestra las habilidades, la experiencia y la formación que detecta, y puedes comprobar el texto extraído completo. Después eliges el puesto, la ubicación, la modalidad y los portales de búsqueda. |
-| **Ofertas** | Las ofertas encontradas, ordenadas de mayor a menor encaje. Cada una muestra el porcentaje de similitud, las competencias que coinciden con tu CV y las que no aparecen en él. Puedes descartar una oferta para que no vuelva a salir en tus búsquedas. |
-| **Revisar y descargar** | Encaja propone un CV adaptado a la oferta y lo compara con el original, resaltando y explicando cada cambio. Tras marcar «He revisado el CV» se descarga el PDF y se abre la oferta en el portal. |
+| **Ofertas** | Las ofertas encontradas, ordenadas de mayor a menor encaje. Cada una muestra el porcentaje de similitud, las competencias que coinciden con tu CV y las que no aparecen en él. Un resumen indica lo más pedido en la búsqueda que no está en tu CV («AWS · 7 de 10»). Puedes descartar una oferta para que no vuelva a salir en tus búsquedas. |
+| **Revisar y descargar** | Encaja propone un CV adaptado a la oferta y lo compara con el original, resaltando y explicando cada cambio. Además, te da sugerencias en lenguaje natural: qué competencias de la oferta faltan en tu CV, cuáles conviene demostrar con experiencia y qué reforzar en el perfil. Tras marcar «He revisado el CV» se descarga el PDF y se abre la oferta en el portal. |
 
 ## Arranque
 
@@ -106,7 +107,7 @@ El modo demostración usa ofertas ficticias preparadas y no necesita conexión n
 1. Crea una cuenta en http://localhost:5173 y sube el [CV sintético](backend/tests/fixtures/cv_ejemplo_sintetico.pdf).
 2. Busca `Python` y deja activos los dos portales de ejemplo. Si marcas «Simular fallo» en uno de ellos, verás que los resultados del otro siguen apareciendo.
 3. En una cuenta nueva aparecen tres ofertas ficticias. Descarta una y abre la de Python y Flask. El descarte se guarda para tu cuenta.
-4. Pulsa «Adaptar mi CV». Compara los fragmentos resaltados con sus líneas de origen. Docker aparece entre las competencias que no están en el CV y no se añade al borrador.
+4. Pulsa «Adaptar mi CV». Compara los fragmentos resaltados con sus líneas de origen. Docker no se añade al borrador: aparece en las sugerencias, para que decidas si lo añades tú o si te conviene aprenderlo.
 5. Marca «He revisado el CV» y descarga el PDF. La oferta ficticia se abre en un diálogo dentro de la aplicación. Con una oferta real se abriría el portal, con un enlace manual por si el navegador bloquea la pestaña.
 
 ## Cómo funciona por dentro
@@ -239,7 +240,7 @@ Al abrir una oferta, el usuario elige cómo adaptar su CV ([adaptation.py](backe
 
 | Método | Qué hace | Datos que salen del servidor |
 | --- | --- | --- |
-| **Análisis local** | Compara cada sección del CV con la oferta mediante TF-IDF, adelanta las secciones más relacionadas (manteniendo el perfil al principio) y separa las habilidades que pide la oferta. No reescribe frases: es **reordenar y destacar**. | Ninguno |
+| **Análisis local** | Separa en «Habilidades destacadas» las que pide la oferta y acorta algunas expresiones («con el fin de» → «para»). **Respeta el orden del CV** y no reescribe frases: lo que no puede reformular lo propone como [sugerencia](#sugerencias-para-mejorar-el-cv). | Ninguno |
 | **Google Gemini** | Redacta un perfil para el puesto, reformula las tareas de cada puesto o proyecto y agrupa las habilidades por área. | La oferta y las secciones del CV, **sin los datos de contacto detectados**. Exige consentimiento expreso. |
 
 Las ofertas ficticias usan siempre el análisis local. El modelo de Gemini se configura con `GEMINI_MODEL` (por defecto `gemini-3.5-flash-lite`). Si devuelve un error 503, se reintenta una vez con Gemini 3.1 Flash Lite y se avisa en pantalla.
@@ -252,6 +253,20 @@ Las ofertas ficticias usan siempre el análisis local. El modelo de Gemini se co
 - Si una reformulación no se puede justificar, se conserva esa sección del original y se avisa. Si la respuesta está mal formada o se rechaza todo, el borrador se bloquea y se puede reintentar o usar el análisis local.
 
 El filtrado de contactos y estas comprobaciones pueden fallar. Por eso la aplicación no promete veracidad automática y siempre exige revisión humana. El porcentaje de encaje que se muestra corresponde al CV original.
+
+### Sugerencias para mejorar el CV
+
+Al preparar una candidatura, [suggestions.py](backend/app/services/suggestions.py) genera consejos en lenguaje natural dirigidos a la persona. **Nunca se añaden al CV por su cuenta**: solo tú sabes si dominas una competencia. Así se respeta la regla de no inventar y, a la vez, se te ayuda a decidir qué destacar o qué aprender. Funcionan sin Gemini, también en el modo demostración.
+
+| Tipo | Cuándo aparece | Ejemplo |
+| --- | --- | --- |
+| **Lo que pide la oferta y no está en tu CV** | La oferta menciona una competencia que no aparece en ninguna parte del CV. | «La oferta menciona AWS y Kubernetes, que no aparecen en tu CV. Si tienes experiencia con alguna, añádela indicando en qué proyecto o trabajo. Las que no domines son buenas candidatas para aprender…» |
+| **Demuestra dónde lo has usado** | Coincide con la oferta, pero solo figura en la lista de habilidades, no en la experiencia ni en los proyectos. | «Python y SQL coinciden con la oferta, pero solo figuran en tu lista de habilidades. Si las has usado en algún proyecto o empleo, cuéntalo en esa sección…» |
+| **Refuerza tu perfil** | Está en tu experiencia, pero el perfil, que es lo primero que se lee, no la menciona. | «Tu perfil no menciona Flask ni Docker, que pide la oferta y aparecen en tu experiencia…» |
+
+Junto a cada competencia que falta se indica **en cuántas ofertas de tu búsqueda aparece** («AWS · 7 de 10 ofertas»), y se ordenan de más a menos pedida. Ese recuento sale de `POST /api/offers/search` (`missing_summary`) y da fundamento al consejo de aprender algo: no es lo mismo una competencia que pide una oferta que una que piden siete de cada diez. La pantalla de ofertas muestra el mismo resumen para toda la búsqueda.
+
+Las sugerencias usan el mismo vocabulario de competencias reconocidas que los chips del encaje, así que nunca proponen palabras como «flexible». Algunos sinónimos cuentan como una sola competencia: «inteligencia artificial» equivale a «IA».
 
 ### Revisión y descarga
 
@@ -273,9 +288,9 @@ Todas las rutas, salvo el registro, el inicio de sesión y `health`, exigen el t
 | `POST /api/cv` | PDF en `multipart/form-data` (campo `file`) | CV nuevo con su texto, secciones y versión. |
 | `GET /api/cv` | — | CV del usuario, del más reciente al más antiguo. |
 | `GET /api/cv/<cv_id>` | — | Un CV del usuario. |
-| `POST /api/offers/search` | `{"cv_id", "puesto", "ubicacion", "modalidad", "sources"}` | Ofertas ordenadas con `score`, `matched_terms` y `missing_terms`, avisos por portal y nota explicativa. |
+| `POST /api/offers/search` | `{"cv_id", "puesto", "ubicacion", "modalidad", "sources"}` | Ofertas ordenadas con `score`, `matched_terms` y `missing_terms`, avisos por portal, nota explicativa y `missing_summary` (competencias que faltan en el CV y en cuántas ofertas aparecen). |
 | `POST /api/offers/<offer_id>/dismiss` | `{}` | 204, también si ya estaba descartada. |
-| `POST /api/apply/<offer_id>` | `{"cv_id": 1, "method": "local"}` o `{"cv_id": 1, "method": "gemini", "external_consent": true}` | Borrador con `draft_version` y `changes`, método usado y avisos. Repetirlo para la misma oferta y CV invalida la aprobación anterior. |
+| `POST /api/apply/<offer_id>` | `{"cv_id": 1, "method": "local"}` o `{"cv_id": 1, "method": "gemini", "external_consent": true}` | Borrador con `draft_version` y `changes`, método usado, avisos y `suggestions` (`tipo`, `terminos`, `mensaje`). Repetirlo para la misma oferta y CV invalida la aprobación anterior. |
 | `POST /api/applications/<id>/review` | `{"draft_version": 1, "confirmed": true}` | Aprueba esa versión. Una versión antigua devuelve 409. |
 | `GET /api/applications/<id>/pdf?version=1` | `version` es opcional y evita descargar otra versión desde una pestaña antigua. | PDF generado a partir del texto aprobado. Sin aprobación devuelve 409. |
 
@@ -312,7 +327,8 @@ Las pruebas no necesitan claves ni conexión: los portales y Gemini se sustituye
 - **PDF:** los archivos dañados, cifrados o sin texto se rechazan, el texto justificado no pega palabras y las secciones se agrupan bien.
 - **Encaje:** el orden de las ofertas, la conservación de C++, C# o .NET y que los chips solo muestren competencias reconocidas.
 - **Portales:** que un fallo de un portal no tumba la búsqueda.
-- **Adaptación:** que se rechace una adaptación que inventa una certificación.
+- **Adaptación:** que se rechace una adaptación que inventa una certificación y que el análisis local respete el orden del CV.
+- **Sugerencias:** los tres tipos, el recuento por búsqueda, los sinónimos y que lo que falta nunca acabe en el borrador.
 - **Aprobación:** que no se descargue un borrador sin aprobar ni una versión antigua.
 - **PDF final:** el recorrido completo genera un PDF real y vuelve a leerlo para comprobar que conserva el texto aprobado, las fechas y las tildes.
 
@@ -338,6 +354,7 @@ backend/
     himalayas.py, adzuna.py, infojobs.py, demo_offers.py
     offers_common.py        formato común de oferta y competencias conocidas
     ranking.py              TF-IDF y similitud del coseno
+    suggestions.py          sugerencias en lenguaje natural para mejorar el CV
     adaptation.py, gemini.py  adaptación local o con Gemini y sus comprobaciones
     pdf_export.py           PDF con Jinja2 y WeasyPrint
   app/templates/cv.html     plantilla del PDF
@@ -360,7 +377,8 @@ Son decisiones o pendientes conocidos, útiles si alguien continúa el proyecto:
 - **Filtrar por modalidad descarta las ofertas de modalidad desconocida.** Al buscar «Remoto» o «Híbrido» pueden desaparecer ofertas que no lo indican. Para ver todo, busca con «Cualquiera».
 - **El detalle de una oferta depende de la última búsqueda**, que se guarda en la pestaña del navegador. No existe `GET /api/offers/<id>`, así que no se puede abrir una oferta con un enlace directo.
 - **La agrupación de secciones del CV usa reglas sobre el formato.** Un puesto sin fechas se juntaría con el anterior.
-- **El análisis local solo reordena y destaca.** Para reformular hace falta Gemini.
+- **El análisis local no reformula frases.** Destaca habilidades y da sugerencias. Para reescribir el CV hace falta Gemini.
+- **Las sugerencias se basan en una lista fija de competencias** y en detectar en qué sección del CV aparece cada una. Si la plantilla del CV no tiene encabezados reconocibles, solo se muestran las competencias que faltan.
 - **La lista de competencias para los chips es fija.** Las de dominios poco técnicos se reconocen peor.
 - **La ruta de descartes usa una función exclusiva de SQLite** (`sqlalchemy.dialects.sqlite.insert`). Para usar PostgreSQL bastaría con cambiar `DATABASE_URL` y esa línea.
 - **El token de sesión se guarda en `localStorage`.** Es habitual en proyectos así, pero un fallo XSS lo expondría. No hay límite de intentos en el inicio de sesión.

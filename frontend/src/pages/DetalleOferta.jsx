@@ -7,6 +7,7 @@ import CvComparison from '../components/CvComparison'
 import ErrorMessage from '../components/ErrorMessage'
 import OfferCard from '../components/OfferCard'
 import Spinner from '../components/Spinner'
+import Suggestions from '../components/Suggestions'
 import { offerUrl, savePdf } from '../download'
 import './DetalleOferta.css'
 
@@ -25,10 +26,18 @@ export default function DetalleOferta() {
     )
   }
   const cvId = search.result.cv_id
-  return <Review key={`${cvId}-${offer.id}`} cvId={cvId} offer={offer} gemini={config.gemini_configured} />
+  return (
+    <Review
+      key={`${cvId}-${offer.id}`}
+      cvId={cvId}
+      offer={offer}
+      gemini={config.gemini_configured}
+      demand={search.result.missing_summary}
+    />
+  )
 }
 
-function Review({ cvId, offer, gemini }) {
+function Review({ cvId, offer, gemini, demand }) {
   const [cv, setCv] = useState(null)
   const [application, setApplication] = useState(null)
   const [consent, setConsent] = useState(false)
@@ -66,7 +75,7 @@ function Review({ cvId, offer, gemini }) {
     setApplication(null)
     try {
       const data = await applications.prepare(offer.id, cv.id, method, consent)
-      setApplication({ ...data.application, warnings: data.warnings })
+      setApplication({ ...data.application, warnings: data.warnings, suggestions: data.suggestions ?? [] })
     } catch (err) {
       setError(err)
     } finally {
@@ -136,7 +145,7 @@ function Review({ cvId, offer, gemini }) {
             </fieldset>
           )}
           {method === 'local' ? (
-            <p>El análisis local compara cada sección con la oferta mediante TF-IDF y destaca las habilidades coincidentes. El CV se queda en el servidor de Encaja.</p>
+            <p>El análisis local destaca las habilidades que pide la oferta, respeta el orden de tu CV y te sugiere qué añadir o qué aprender. El CV se queda en el servidor de Encaja.</p>
           ) : (
             <>
               <p>Gemini redactará el perfil para este puesto, reformulará la experiencia y los proyectos y agrupará las habilidades más relevantes.</p>
@@ -162,6 +171,7 @@ function Review({ cvId, offer, gemini }) {
       {!application && <ErrorMessage error={error} />}
       {cv && (
         <div className="stack proposal" tabIndex={-1} ref={proposal}>
+          <Suggestions items={application?.suggestions} demand={demand} />
           {application?.warnings?.map((warning) => (
             <p key={warning} role="status" className="alert alert--warning">{warning}</p>
           ))}

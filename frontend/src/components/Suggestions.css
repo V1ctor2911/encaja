@@ -1,0 +1,16 @@
+.suggestions, .demand-summary { display: grid; gap: .85rem; }
+.suggestion-list { list-style: none; display: grid; gap: 1rem; }
+.suggestion {
+  display: grid;
+  gap: .55rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--input-radius);
+  background: var(--primary-soft);
+}
+.suggestion--falta { border-left-color: #c2410c; background: #fff7ed; }
+.suggestion--solo_habilidades, .suggestion--perfil { border-left-color: var(--teal); background: #f2fbf8; }
+.suggestion h3 { font-size: .98rem; }
+.suggestion p { font-size: .93rem; color: var(--muted); }
+.tag__count { font-weight: 500; opacity: .8; }

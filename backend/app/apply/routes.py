@@ -10,7 +10,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models import CV, Application
 from ..security import current_user_id, get_offer_or_404, get_owned_or_404
-from ..services import adaptation, gemini, pdf_export
+from ..services import adaptation, gemini, pdf_export, suggestions
 
 bp = Blueprint("apply", __name__)
 applications_bp = Blueprint("applications", __name__)
@@ -62,9 +62,10 @@ def prepare(offer_id):
             "Falta GEMINI_API_KEY en el servidor. Puedes seleccionar la adaptación local.",
         )
 
+    offer_text = f"{offer.title}\n{offer.description}"
     try:
         draft, changes, warnings = adaptation.adapt(
-            cv.text, f"{offer.title}\n{offer.description}", method=method,
+            cv.text, offer_text, method=method,
             api_key=config["GEMINI_API_KEY"], model=config["GEMINI_MODEL"],
             timeout=config["GEMINI_TIMEOUT_SECONDS"],
         )
@@ -87,6 +88,8 @@ def prepare(offer_id):
     return {
         "application": application.to_dict(), "demo_mode": demo,
         "method": method, "warnings": warnings,
+        # Consejos para la persona; nunca se añaden al borrador.
+        "suggestions": suggestions.build(cv.text, offer_text),
     }, 201
 
 

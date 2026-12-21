@@ -6,7 +6,7 @@ import re
 from . import gemini
 from .offers_common import KNOWN_SKILLS, strip_accents
 from .pdf_parser import classify_heading, detect_known_skills
-from .ranking import rank_offers, tokenize_technical_text
+from .ranking import tokenize_technical_text
 
 _CONTACT = re.compile(
     r"@|https?://|www\.|linkedin\.|github\.|(?:\d[ ().-]*){9,}|"
@@ -106,23 +106,23 @@ def _alternative(original, keywords):
 
 
 def _local(sections, offer):
-    """Compara la oferta con todas las secciones en el mismo espacio TF-IDF."""
-    blocks = [
-        {"source_line": s["source_line"], "description": s["original"]}
-        for s in sections
-    ]
-    ranking = rank_offers(offer, blocks)
-    scores = {item.offer["source_line"]: item.raw_score for item in ranking.items}
+    """Destaca las habilidades que pide la oferta sin cambiar el orden del CV.
 
-    def relevance(section):
-        # Mantén el perfil inicial y el orden original si hay empates.
-        return section["tipo"] == "perfil", scores[section["source_line"]]
-
+    Reordenar secciones por similitud TF-IDF llevaba a decisiones poco naturales,
+    como poner la formación antes que la experiencia. Lo que el análisis local
+    no puede reformular se propone como sugerencia (ver `suggestions.py`).
+    """
     keywords = set(tokenize_technical_text(offer))
     return [
         {"source_line": s["source_line"], "text": _alternative(s["original"], keywords)}
-        for s in sorted(sections, key=relevance, reverse=True)
+        for s in sections
     ]
+
+
+def section_texts(text):
+    """Secciones del CV con su tipo (perfil, habilidades, experiencia…), sin contacto."""
+    _, sections = _blocks(text)
+    return [(s["tipo"], s["original"]) for s in sections]
 
 
 def _check_facts(adapted, original, evidence, profile):

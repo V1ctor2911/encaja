@@ -17,7 +17,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models import CV, Dismissal, Offer, ahora
 from ..security import current_user_id, get_offer_or_404, get_owned_or_404
-from ..services import adzuna, demo_offers, himalayas, infojobs
+from ..services import adzuna, demo_offers, himalayas, infojobs, suggestions
 from ..services.offers_common import (
     MODALIDADES_VALIDAS,
     NormalizedOffer,
@@ -299,4 +299,8 @@ def search_offers():
         "warnings": warnings,
         "total": len(serialized_offers),
         "offers": serialized_offers,
+        # Competencias que faltan en el CV, contadas sobre todas las ofertas.
+        "missing_summary": suggestions.search_demand(
+            cv.text, [f"{item.offer.title}\n{item.offer.description}" for item in ranking.items]
+        ),
     }

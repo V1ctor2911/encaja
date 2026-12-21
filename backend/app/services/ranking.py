@@ -124,6 +124,44 @@ class RankingResult:
     message: str | None = None
 
 
+# Sinónimos que cuentan como la misma competencia en las sugerencias.
+_COMPETENCY_ALIASES = {"inteligencia artificial": "ia", "llms": "llm"}
+
+
+def competencies_in_order(text: str) -> list[str]:
+    """Competencias reconocidas del texto, en orden de aparición y sin repetir.
+
+    Usa el mismo vocabulario que los chips. Si aparece una pareja reconocida
+    («spring boot», «api rest»), se omiten sus palabras sueltas («spring», «rest»).
+    """
+    tokens = tokenize_technical_text(text)
+    found: list[str] = []
+    for index, token in enumerate(tokens):
+        candidates = [token]
+        if index + 1 < len(tokens):
+            candidates.insert(0, f"{token} {tokens[index + 1]}")
+        for term in candidates:
+            if term not in _CANONICAL_DISPLAY:
+                continue
+            term = _COMPETENCY_ALIASES.get(term, term)
+            if term not in found:
+                found.append(term)
+    covered = {word for term in found if " " in term for word in term.split()}
+    return [term for term in found if " " in term or term not in covered]
+
+
+def detect_competencies(text: str) -> set[str]:
+    """Todas las competencias reconocidas del texto, palabras sueltas incluidas."""
+    tokens = tokenize_technical_text(text)
+    grams = set(tokens) | {f"{a} {b}" for a, b in zip(tokens, tokens[1:])}
+    return {_COMPETENCY_ALIASES.get(gram, gram) for gram in grams if gram in _CANONICAL_DISPLAY}
+
+
+def competency_label(term: str) -> str:
+    """Forma legible de una competencia normalizada: «spring boot» -> «Spring Boot»."""
+    return _CANONICAL_DISPLAY.get(term, term)
+
+
 def tokenize_technical_text(text: str) -> list[str]:
     """Tokeniza preservando tecnologías como C++, C#, .NET, Node.js y CI/CD."""
     if not text:
