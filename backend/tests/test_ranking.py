@@ -156,3 +156,28 @@ def test_filtra_relleno_prioriza_tecnologias_y_agrupa_frases_clave():
     assert "Flask" in top.missing_terms
     assert "PostgreSQL" in top.missing_terms
     assert "SQL" in top.missing_terms
+
+
+def test_chips_solo_muestran_competencias_reconocidas():
+    # Palabras raras en la búsqueda pesan mucho en TF-IDF, pero no son
+    # competencias: no deben aparecer como coincidencias ni como carencias.
+    cv = "Desarrollo backend con Java, Spring Boot y Git. Interés en la IA."
+    offers = [
+        {
+            "title": "Principal Architect IA Generativa",
+            "description": (
+                "Buscamos perfiles sólidos y capaces con experiencia mínima en Java, "
+                "Spring Boot, microservicios, AWS y Azure. Entorno flexible, grandes "
+                "retos de innovación con IA generativa."
+            ),
+        },
+        {"title": "Camarero", "description": "Atención en sala."},
+    ]
+
+    top = rank_offers(cv, offers).items[0]
+
+    assert {"Java", "Spring Boot"} <= set(top.matched_terms)
+    assert {"Microservicios", "AWS", "Azure", "IA Generativa"} <= set(top.missing_terms)
+    chips = {term.lower() for term in top.matched_terms + top.missing_terms}
+    for ruido in ["solidos", "capaces", "minima", "flexible", "grandes", "retos", "innovacion"]:
+        assert ruido not in chips

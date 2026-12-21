@@ -53,6 +53,11 @@
 .cv-section h3 { font-size: .98rem; margin-bottom: .7rem; }
 details.cv-section { padding: 0; border-top: 1px solid var(--border); }
 details.cv-section > :not(summary) { margin-bottom: 1rem; color: var(--muted); }
+.cv-entries { display: grid; gap: 1rem; list-style: none; padding: 0; }
+.cv-entry__header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .75rem; color: var(--text); font-size: .95rem; }
+.cv-entry__dates { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.cv-entry__subtitle { margin: .1rem 0 0; font-size: .88rem; font-style: italic; }
+.cv-entry .plain-list { margin-top: .45rem; }
 .cv-section summary, .demo-panel summary, .cv-text-toggle button {
   display: flex;
   align-items: center;

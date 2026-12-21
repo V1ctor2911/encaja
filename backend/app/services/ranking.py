@@ -75,6 +75,22 @@ _CANONICAL_DISPLAY.update(
         "marketing digital": "Marketing Digital",
         "redes sociales": "Redes Sociales",
         "microservicios": "Microservicios",
+        # Competencias frecuentes en ofertas que no son una herramienta concreta.
+        # Solo se usan para los chips: no cuentan como habilidades del CV.
+        "ia": "IA",
+        "ia generativa": "IA Generativa",
+        "inteligencia artificial": "Inteligencia Artificial",
+        "machine learning": "Machine Learning",
+        "deep learning": "Deep Learning",
+        "llm": "LLM",
+        "llms": "LLMs",
+        "nlp": "NLP",
+        "cloud": "Cloud",
+        "devops": "DevOps",
+        "testing": "Testing",
+        "kafka": "Kafka",
+        "spark": "Spark",
+        "ciberseguridad": "Ciberseguridad",
     }
 )
 
@@ -187,10 +203,14 @@ def _select_chips(
     folded_offer_text: str,
     max_terms: int,
 ) -> list[str]:
+    # Solo competencias reconocidas. El TF-IDF da mucho peso a palabras raras en
+    # la búsqueda («flexible», «grandes»), pero rareza no significa relevancia,
+    # y mostrarlas como «No detectados en el CV» sugeriría una carencia falsa.
+    # La puntuación sigue usando todas las palabras.
     valid = [
         (token, weight)
         for token, weight in candidates
-        if _is_valid_chip_term(token, folded_offer_text)
+        if token in _PRIORITY_TERMS and _is_valid_chip_term(token, folded_offer_text)
     ]
     # Priorizamos competencias técnicas/frases clave y después mayor peso TF-IDF.
     valid.sort(

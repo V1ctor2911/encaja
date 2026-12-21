@@ -43,8 +43,11 @@ def test_subida_cv_valido_extrae_texto_y_secciones(client, app):
     assert "C++" in cv["sections"]["habilidades"]
     assert "C#" in cv["sections"]["habilidades"]
     assert ".NET" in cv["sections"]["habilidades"]
-    assert any("Empresa Ficticia" in item for item in cv["sections"]["experiencia"])
-    assert any("Ingeniería Informática" in item for item in cv["sections"]["formacion"])
+    puesto = cv["sections"]["experiencia"][0]
+    assert puesto["titulo"] == "Desarrolladora Python y Flask en Empresa Ficticia"
+    assert puesto["fechas"] == "2023-2025"
+    assert puesto["detalles"] == ["Mantenimiento de APIs REST y bases de datos SQLite"]
+    assert cv["sections"]["formacion"][0]["titulo"] == "Grado en Ingeniería Informática"
 
 
 def test_nueva_subida_crea_version_sin_alterar_la_anterior(client, app):
@@ -233,3 +236,124 @@ def test_fixture_cv_sintetico_es_legible(client):
     assert "Flask" in cv["sections"]["habilidades"]
     assert len(cv["sections"]["experiencia"]) >= 1
     assert len(cv["sections"]["formacion"]) >= 1
+
+
+def test_texto_justificado_con_espacios_estrechos_no_pega_palabras():
+    # Huecos de 2,2 puntos sin carácter de espacio, como en un CV de LaTeX
+    # justificado. Con la tolerancia por defecto (3) saldría «Preparaciondecontenidos…».
+    linea = "Preparacion de contenidos de estudio para alumnos de primaria"
+    pdf_bytes = build_pdf_bytes(["Experiencia:", linea], word_gap=200)
+
+    parsed = pdf_parser.extract_cv(pdf_bytes, filename="cv.pdf")
+
+    assert linea in parsed.text
+
+
+def test_habilidades_sin_categorias_puntos_ni_duplicados():
+    texto = "\n".join(
+        [
+            "Laura Ficticia",
+            "HABILIDADES",
+            "Lenguajes de Programación: Java, Python, SQL.",
+            "Frameworks y Ecosistema: Spring Boot, React, diseño e integración de APIs REST.",
+            "Herramientas y CI/CD: Git, GitHub Actions, MySQL Workbench, LaTeX.",
+            "Sistemas: Entornos Linux (Ubuntu, Debian), conceptos de criptografía clásica",
+            "y moderna (uso de herramientas como Hashcat).",
+        ]
+    )
+
+    habilidades = pdf_parser._extract_sections(texto)["habilidades"]
+
+    for esperada in ["Java", "Python", "SQL", "Spring Boot", "Git", "GitHub Actions",
+                     "LaTeX", "Entornos Linux (Ubuntu, Debian)", "CI/CD"]:
+        assert esperada in habilidades
+    # Sin la categoría delante ni el punto final.
+    assert not any(":" in item or item.endswith(".") for item in habilidades)
+    # Las frases largas y las líneas partidas no se convierten en chips.
+    assert not any(len(item.split()) > pdf_parser.MAX_SKILL_WORDS for item in habilidades)
+    assert not any(item.startswith("y moderna") for item in habilidades)
+    # Una tecnología conocida no se repite si ya forma parte de otra habilidad.
+    for repetida in ["Spring", "GitHub", "MySQL", "Linux"]:
+        assert repetida not in habilidades
+
+
+def test_experiencia_agrupa_cada_puesto_y_une_las_frases_partidas():
+    texto = "\n".join(
+        [
+            "EXPERIENCIA LABORAL",
+            "Monitor de campamento Junio 2024 – Agosto 2024",
+            "Organización: Planificación de actividades al aire libre para grupos",
+            "de niños de primaria, coordinación con el equipo y seguimiento indivi-",
+            "dualizado de cada participante.",
+            "- Gestión de inscripciones",
+            "Campamento Ficticio – Segovia, España",
+            "Camarero 2022 - 2023",
+            "Atención en sala y caja.",
+            "Bar Ficticio, Toledo",
+        ]
+    )
+
+    experiencia = pdf_parser._extract_sections(texto)["experiencia"]
+
+    assert experiencia == [
+        {
+            "titulo": "Monitor de campamento",
+            # La empresa va al final del bloque en muchas plantillas.
+            "subtitulo": "Campamento Ficticio – Segovia, España",
+            "fechas": "Junio 2024 – Agosto 2024",
+            "detalles": [
+                "Organización: Planificación de actividades al aire libre para grupos de niños "
+                "de primaria, coordinación con el equipo y seguimiento individualizado de cada "
+                "participante.",
+                "Gestión de inscripciones",
+            ],
+        },
+        {
+            "titulo": "Camarero",
+            "subtitulo": "Bar Ficticio, Toledo",
+            "fechas": "2022 - 2023",
+            "detalles": ["Atención en sala y caja."],
+        },
+    ]
+
+
+def test_formacion_agrupa_titulo_centro_y_fechas_en_cualquier_orden():
+    fechas_al_final = "\n".join(
+        [
+            "FORMACIÓN",
+            "GRADO EN INGENIERÍA INFORMÁTICA – EN CURSO",
+            "Universidad Ficticia / Calle Inventada, s/n, Madrid",
+            "09-2023 / 6-2027",
+            "Bachillerato Tecnológico",
+            "IES Ficticio",
+            "09-2021 / 6-2023",
+        ]
+    )
+    fechas_al_principio = "\n".join(
+        [
+            "FORMACIÓN",
+            "09-2023 / 6-2027",
+            "GRADO EN INGENIERÍA INFORMÁTICA – EN CURSO",
+            "Universidad Ficticia / Calle Inventada, s/n, Madrid",
+            "09-2021 / 6-2023",
+            "Bachillerato Tecnológico",
+            "IES Ficticio",
+        ]
+    )
+    esperado = [
+        {
+            "titulo": "GRADO EN INGENIERÍA INFORMÁTICA – EN CURSO",
+            "subtitulo": "Universidad Ficticia / Calle Inventada, s/n, Madrid",
+            "fechas": "09-2023 / 6-2027",
+            "detalles": [],
+        },
+        {
+            "titulo": "Bachillerato Tecnológico",
+            "subtitulo": "IES Ficticio",
+            "fechas": "09-2021 / 6-2023",
+            "detalles": [],
+        },
+    ]
+
+    assert pdf_parser._extract_sections(fechas_al_final)["formacion"] == esperado
+    assert pdf_parser._extract_sections(fechas_al_principio)["formacion"] == esperado

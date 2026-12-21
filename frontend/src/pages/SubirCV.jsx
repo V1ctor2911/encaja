@@ -24,6 +24,32 @@ const PORTALES = [
   { id: 'himalayas', label: 'Himalayas' },
 ]
 
+// Puesto o estudios detectados: título, fechas, empresa o centro y detalles.
+// Los CV subidos antes de este formato guardan cada línea como texto.
+function CvEntries({ items, label }) {
+  return (
+    <ul className="cv-entries" aria-label={label}>
+      {items.map((item, idx) => {
+        const entry = typeof item === 'string' ? { titulo: item, detalles: [] } : item
+        return (
+          <li key={`${idx}-${entry.titulo.slice(0, 20)}`} className="cv-entry">
+            <div className="cv-entry__header">
+              <strong>{entry.titulo}</strong>
+              {entry.fechas && <span className="cv-entry__dates">{entry.fechas}</span>}
+            </div>
+            {entry.subtitulo && <p className="cv-entry__subtitle">{entry.subtitulo}</p>}
+            {entry.detalles?.length > 0 && (
+              <ul className="plain-list">
+                {entry.detalles.map((detail, i) => <li key={i}>{detail}</li>)}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export default function SubirCV() {
   const navigate = useNavigate()
   const { search, setSearch, config } = useOutletContext()
@@ -237,11 +263,7 @@ export default function SubirCV() {
               <details className="cv-section">
                 <summary><BriefcaseBusiness /> Experiencia detectada <ChevronDown /></summary>
                 {experiencia.length > 0 ? (
-                  <ul className="plain-list">
-                    {experiencia.map((item, idx) => (
-                      <li key={`${idx}-${item.slice(0, 20)}`}>{item}</li>
-                    ))}
-                  </ul>
+                  <CvEntries items={experiencia} label="Experiencia detectada" />
                 ) : (
                   <p className="muted small">No se detectó una sección de experiencia con ese encabezado.</p>
                 )}
@@ -250,11 +272,7 @@ export default function SubirCV() {
               <details className="cv-section">
                 <summary><BookOpen /> Formación detectada <ChevronDown /></summary>
                 {formacion.length > 0 ? (
-                  <ul className="plain-list">
-                    {formacion.map((item, idx) => (
-                      <li key={`${idx}-${item.slice(0, 20)}`}>{item}</li>
-                    ))}
-                  </ul>
+                  <CvEntries items={formacion} label="Formación detectada" />
                 ) : (
                   <p className="muted small">No se detectó una sección de formación con ese encabezado.</p>
                 )}

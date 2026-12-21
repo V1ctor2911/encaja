@@ -8,17 +8,24 @@ def _pdf_escape(text: str) -> bytes:
     return raw
 
 
-def build_pdf_bytes(lines: list[str] | None = None) -> bytes:
-    """Construye un PDF mínimo válido. Si `lines` está vacío, no tiene texto."""
+def build_pdf_bytes(lines: list[str] | None = None, *, word_gap: int = 0) -> bytes:
+    """Construye un PDF mínimo válido. Si `lines` está vacío, no tiene texto.
+
+    Con `word_gap` las palabras se separan desplazándolas, sin carácter de
+    espacio, como hace LaTeX al justificar. El valor está en milésimas del
+    tamaño de letra: 200 con letra de 11 puntos deja un hueco de 2,2 puntos.
+    """
     text_ops = []
     if lines:
         text_ops.append(b"BT\n/F1 11 Tf\n50 760 Td\n14 TL\n")
         for idx, line in enumerate(lines):
-            escaped = _pdf_escape(line)
-            if idx == 0:
-                text_ops.append(b"(" + escaped + b") Tj\n")
+            if word_gap:
+                gap = f" {-word_gap} ".encode("ascii")
+                words = [b"(" + _pdf_escape(word) + b")" for word in line.split()]
+                show = b"[" + gap.join(words) + b"] TJ\n"
             else:
-                text_ops.append(b"T* (" + escaped + b") Tj\n")
+                show = b"(" + _pdf_escape(line) + b") Tj\n"
+            text_ops.append(show if idx == 0 else b"T* " + show)
         text_ops.append(b"ET\n")
     stream = b"".join(text_ops)
 
